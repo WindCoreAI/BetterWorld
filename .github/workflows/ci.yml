@@ -320,7 +320,7 @@ jobs:
       - name: Build API image for scanning
         run: docker build -f infra/Dockerfile -t betterworld-api:scan .
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@c1824fd6edce30d7ab345a9989de00bbd46ef284 # 0.34.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: "betterworld-api:scan"
           format: "table"
@@ -331,7 +331,7 @@ jobs:
       - name: Build Worker image for scanning
         run: docker build -f infra/Dockerfile.worker -t betterworld-worker:scan .
       - name: Run Trivy on worker image
-        uses: aquasecurity/trivy-action@c1824fd6edce30d7ab345a9989de00bbd46ef284 # 0.34.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: "betterworld-worker:scan"
           format: "table"

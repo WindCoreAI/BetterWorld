@@ -332,6 +332,43 @@ async function getSupabaseSignedUrl(
 
 // --- Local filesystem implementation ---
 
+export interface StorageCheck {
+  /** Where evidence files go on this instance. */
+  mode: "object-storage" | "local-disk";
+  /** Local directory in use (local-disk mode only). */
+  directory?: string;
+  /** False when uploads cannot work. */
+  writable: boolean;
+  error?: string;
+}
+
+/**
+ * Check at startup that evidence can actually be stored.
+ *
+ * On local disk a directory the server's user cannot write to (a read-only
+ * image, a volume mounted with the wrong owner) otherwise shows up only when
+ * someone submits evidence, as a 500 with no hint of the cause.
+ */
+export async function checkStorage(): Promise<StorageCheck> {
+  if (!isLocalStorage()) return { mode: "object-storage", writable: true };
+
+  const directory = localStorageDir();
+  const probe = path.join(directory, `.write-check-${process.pid}`);
+  try {
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(probe, "");
+    await fs.rm(probe, { force: true });
+    return { mode: "local-disk", directory, writable: true };
+  } catch (err) {
+    return {
+      mode: "local-disk",
+      directory,
+      writable: false,
+      error: err instanceof Error ? err.message : "Unknown error",
+    };
+  }
+}
+
 async function uploadToLocal(key: string, buffer: Buffer): Promise<void> {
   const fullPath = path.join(localStorageDir(), key);
   await fs.mkdir(path.dirname(fullPath), { recursive: true });

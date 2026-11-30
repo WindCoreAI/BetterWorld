@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 
 import { createApp } from "./app.js";
 import { initDb, initRedis } from "./lib/container.js";
+import { checkStorage } from "./lib/storage.js";
 import { logger } from "./middleware/logger.js";
 import { startWsServer } from "./ws/server.js";
 
@@ -98,3 +99,21 @@ if (!isAiConfigured()) {
     "ANTHROPIC_API_KEY is not set — running in operator-moderated mode: all submissions and evidence go to the human review queues",
   );
 }
+
+// Evidence storage: say where files go, and say loudly if they cannot be written.
+void checkStorage().then((storage) => {
+  if (!storage.writable) {
+    logger.error(
+      { directory: storage.directory, error: storage.error },
+      "Evidence cannot be stored: the storage directory is not writable, so every evidence upload will fail. " +
+        "Set LOCAL_STORAGE_DIR to a writable directory or configure SUPABASE_URL and SUPABASE_SERVICE_KEY",
+    );
+  } else if (storage.mode === "local-disk" && config.NODE_ENV === "production") {
+    logger.warn(
+      { directory: storage.directory },
+      "Evidence files are stored on this machine's disk. Keep them on a persistent volume, and note that a " +
+        "separate worker process can only verify evidence if it sees the same directory. " +
+        "Configure SUPABASE_URL and SUPABASE_SERVICE_KEY to use object storage instead",
+    );
+  }
+});
