@@ -49,6 +49,9 @@ COPY apps/api/public apps/api/public
 COPY apps/api/tsconfig.json apps/api/
 COPY packages/shared/src packages/shared/src
 COPY packages/db/src packages/db/src
+# Migrations, so this image can bring its own database up to date:
+#   ./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts
+COPY packages/db/drizzle packages/db/drizzle
 COPY packages/guardrails/src packages/guardrails/src
 COPY tsconfig.json ./
 
