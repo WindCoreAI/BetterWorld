@@ -6,7 +6,6 @@ import { humanProfiles } from "@betterworld/db";
 import { ProfileCreateSchema, ProfileUpdateSchema } from "@betterworld/shared/schemas/human";
 import { geocodeLocation, parsePostGISPoint } from "@betterworld/shared/utils/geocode";
 import { calculateProfileCompleteness, type ProfileInput } from "@betterworld/shared/utils/profileCompleteness";
-import { zValidator } from "@hono/zod-validator";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
@@ -14,6 +13,7 @@ import type { AppEnv } from "../../app.js";
 import { getDb, getRedis } from "../../lib/container.js";
 import { humanAuth } from "../../middleware/humanAuth";
 import { logger } from "../../middleware/logger.js";
+import { zValidator } from "../../middleware/zod-validator.js";
 
 const app = new Hono<AppEnv>();
 

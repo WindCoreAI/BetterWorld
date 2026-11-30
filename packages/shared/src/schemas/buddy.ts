@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 export const inviteBuddySchema = z.object({
-  buddyHumanId: z.string().uuid(),
+  buddyHumanId: z.guid("Invalid UUID"),
 });
 
 export const helpOfferSchema = z.object({

@@ -41,7 +41,7 @@ networkRoutes.get("/me/interactions", humanAuth(), async (c) => {
   const human = c.get("human");
   const partnerId = c.req.query("partnerId");
 
-  const parsed = z.string().uuid().safeParse(partnerId);
+  const parsed = z.guid("Invalid UUID").safeParse(partnerId);
   if (!parsed.success) {
     return c.json({
       ok: false,

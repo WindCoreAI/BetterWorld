@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 export const createMentorshipSchema = z.object({
-  mentorHumanId: z.string().uuid(),
+  mentorHumanId: z.guid("Invalid UUID"),
 });
 
 export const rateMentorshipSchema = z.object({
@@ -12,9 +12,9 @@ export const rateMentorshipSchema = z.object({
 });
 
 export const mentorshipResponseSchema = z.object({
-  id: z.string().uuid(),
-  mentorHumanId: z.string().uuid(),
-  menteeHumanId: z.string().uuid(),
+  id: z.guid("Invalid UUID"),
+  mentorHumanId: z.guid("Invalid UUID"),
+  menteeHumanId: z.guid("Invalid UUID"),
   domain: z.string(),
   status: z.enum(["pending", "active", "completed", "terminated"]),
   mentorAccepted: z.boolean(),

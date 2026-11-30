@@ -13,7 +13,7 @@ export const fraudActionTypeSchema = z.enum([
 ]);
 
 export const fraudScoreSchema = z.object({
-  humanId: z.string().uuid(),
+  humanId: z.guid("Invalid UUID"),
   totalScore: z.number().int().min(0),
   phashScore: z.number().int().min(0),
   velocityScore: z.number().int().min(0),
@@ -24,12 +24,12 @@ export const fraudScoreSchema = z.object({
 });
 
 export const fraudEventSchema = z.object({
-  id: z.string().uuid(),
-  humanId: z.string().uuid(),
-  evidenceId: z.string().uuid().nullable(),
+  id: z.guid("Invalid UUID"),
+  humanId: z.guid("Invalid UUID"),
+  evidenceId: z.guid("Invalid UUID").nullable(),
   detectionType: z.string(),
   scoreDelta: z.number().int(),
-  details: z.record(z.unknown()),
+  details: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
 });
 

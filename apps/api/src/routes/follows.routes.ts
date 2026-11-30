@@ -15,7 +15,7 @@ import { NotificationService } from "../services/notification.service.js";
 
 const followRoutes = new Hono<AppEnv>();
 
-const uuidSchema = z.string().uuid();
+const uuidSchema = z.guid("Invalid UUID");
 
 // POST /follows/:humanId — Follow a user
 followRoutes.post("/:humanId", humanAuth(), async (c) => {

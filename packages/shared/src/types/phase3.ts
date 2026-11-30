@@ -95,7 +95,7 @@ export type CreateStandaloneObservationInput = z.infer<typeof createStandaloneOb
 // ============================================================================
 
 export const agentCreditTransactionInputSchema = z.object({
-  agentId: z.string().uuid(),
+  agentId: z.guid("Invalid UUID"),
   amount: z.number().int(),
   transactionType: z.enum([
     "earn_validation",
@@ -114,7 +114,7 @@ export const agentCreditTransactionInputSchema = z.object({
     "earn_dispute_bonus",
     "earn_evidence_review",
   ]),
-  referenceId: z.string().uuid().optional(),
+  referenceId: z.guid("Invalid UUID").optional(),
   referenceType: z.string().max(50).optional(),
   description: z.string().optional(),
   idempotencyKey: z.string().max(64).optional(),
@@ -211,7 +211,7 @@ export const FEATURE_FLAG_DEFAULTS: FeatureFlags = {
 // ============================================================================
 
 export const fileDisputeSchema = z.object({
-  consensusId: z.string().uuid(),
+  consensusId: z.guid("Invalid UUID"),
   reasoning: z.string().min(50).max(2000),
 });
 

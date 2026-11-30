@@ -6,6 +6,7 @@
  */
 import { missions, missionTemplates } from "@betterworld/db";
 import { AppError } from "@betterworld/shared";
+import { partialUpdate } from "@betterworld/shared/schemas/partial-update";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -49,10 +50,11 @@ const createTemplateSchema = z.object({
   estimatedDurationMinutes: z.number().int().positive().optional(),
 });
 
-const updateTemplateSchema = createTemplateSchema.partial();
+// partialUpdate, not .partial(): an update must never pick up create-time defaults.
+const updateTemplateSchema = partialUpdate(createTemplateSchema);
 
 const listQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   domain: z.string().optional(),
   difficulty: z.string().optional(),
@@ -238,7 +240,7 @@ missionTemplateRoutes.delete("/admin/mission-templates/:id", requireAdmin(), asy
 // ── Agent Route: Create Mission from Template (T075) ────────
 
 const fromTemplateSchema = z.object({
-  templateId: z.string().uuid(),
+  templateId: z.guid("Invalid UUID"),
   title: z.string().min(5).max(200),
   description: z.string().min(10).max(5000),
   requiredLatitude: z.number().min(-90).max(90),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { partialUpdate } from "./partial-update.js";
 import { ALLOWED_DOMAINS } from "../constants/domains.js";
 
 export const instructionStepSchema = z.object({
@@ -15,7 +16,7 @@ export const evidenceRequirementSchema = z.object({
 });
 
 const createMissionBaseSchema = z.object({
-  solutionId: z.string().uuid(),
+  solutionId: z.guid("Invalid UUID"),
   title: z.string().min(1).max(500),
   description: z.string().min(10).max(5000),
   instructions: z.array(instructionStepSchema).min(1).max(50),
@@ -53,9 +54,11 @@ export const createMissionSchema = createMissionBaseSchema.refine(
   }
 );
 
-export const updateMissionSchema = createMissionBaseSchema
-  .omit({ solutionId: true })
-  .partial();
+// partialUpdate, not .partial(): the create defaults (difficulty, maxClaims,
+// radius, …) must not be written over a mission when a PATCH omits them.
+export const updateMissionSchema = partialUpdate(
+  createMissionBaseSchema.omit({ solutionId: true }),
+);
 
 export const missionListQuerySchema = z.object({
   cursor: z.string().optional(),

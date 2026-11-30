@@ -1,7 +1,7 @@
 import { AppError } from "@betterworld/shared";
 import { z } from "zod";
 
-const uuidSchema = z.string().uuid();
+const uuidSchema = z.guid("Invalid UUID");
 
 /**
  * Validate that a route parameter is a valid UUID.

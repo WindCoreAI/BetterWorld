@@ -36,7 +36,7 @@ adminRateRoutes.get("/", humanAuth(), requireAdmin(), async (c) => {
   // Cursor pagination using createdAt (ordered DESC)
   let cursorCreatedAt: Date | null = null;
   if (cursor) {
-    const cursorParsed = z.string().uuid().safeParse(cursor);
+    const cursorParsed = z.guid("Invalid UUID").safeParse(cursor);
     if (!cursorParsed.success) {
       throw new AppError("VALIDATION_ERROR", "Invalid cursor format");
     }
