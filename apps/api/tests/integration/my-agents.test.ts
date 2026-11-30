@@ -18,6 +18,7 @@ import {
   setupTestInfra,
   teardownTestInfra,
 } from "./helpers";
+import { pgErrorCode } from "../../src/lib/db-errors.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "a-very-secret-key-that-is-at-least-32-chars-long";
 
@@ -647,7 +648,8 @@ describe("FR-020: ON DELETE RESTRICT", () => {
     }
 
     expect(deleteError).not.toBeNull();
-    // PostgreSQL FK violation error code is 23503
-    expect((deleteError as unknown as { code: string }).code).toBe("23503");
+    // PostgreSQL FK violation error code is 23503. The ORM wraps the driver's
+    // error, so read the code through the helper rather than off the error.
+    expect(pgErrorCode(deleteError)).toBe("23503");
   });
 });
