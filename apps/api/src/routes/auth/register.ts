@@ -6,7 +6,6 @@ import crypto from "crypto";
 
 import { humans, verificationTokens } from "@betterworld/db";
 import { RegisterSchema } from "@betterworld/shared/schemas/human";
-import { zValidator } from "@hono/zod-validator";
 import bcrypt from "bcrypt";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -15,6 +14,7 @@ import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
 import { sendVerificationEmail } from "../../lib/email.js";
 import { logger } from "../../middleware/logger.js";
+import { zValidator } from "../../middleware/zod-validator.js";
 
 const app = new Hono<AppEnv>();
 

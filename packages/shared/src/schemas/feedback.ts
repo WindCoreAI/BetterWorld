@@ -13,7 +13,7 @@ export type ImprovementTip = z.infer<typeof improvementTipSchema>;
 
 /** Feedback read action */
 export const feedbackReadSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid("Invalid UUID"),
 });
 
 export type FeedbackReadInput = z.infer<typeof feedbackReadSchema>;

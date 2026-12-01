@@ -23,7 +23,7 @@ export const leaderboardQuerySchema = z.object({
 
 export const leaderboardEntrySchema = z.object({
   rank: z.number().int().min(0),
-  humanId: z.string().uuid(),
+  humanId: z.guid("Invalid UUID"),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   score: z.number(),

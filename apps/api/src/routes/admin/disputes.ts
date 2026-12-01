@@ -32,7 +32,7 @@ const disputeRoutes = new Hono<AppEnv>();
 // GET /api/v1/admin/disputes - List disputes
 // ---------------------------------------------------------------------------
 const listQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(["pending", "resolved"]).default("pending"),
 });

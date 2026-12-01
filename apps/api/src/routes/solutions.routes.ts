@@ -19,7 +19,7 @@ import { deductSubmissionCost } from "../services/submission-cost.service.js";
 export const solutionsRoutes = new Hono<AuthEnv>();
 
 const solutionListQuerySchema = paginationQuerySchema.extend({
-  problemId: z.string().uuid().optional(),
+  problemId: z.guid("Invalid UUID").optional(),
   status: z.string().optional(),
   mine: z.enum(["true", "false"]).optional(),
   sort: z.enum(["recent", "score", "votes"]).optional(),

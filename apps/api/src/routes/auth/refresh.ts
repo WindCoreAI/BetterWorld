@@ -4,12 +4,12 @@
 
 import { loadConfig } from "@betterworld/shared";
 import { RefreshTokenSchema } from "@betterworld/shared/schemas/human";
-import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import * as jose from "jose";
 
 import type { AppEnv } from "../../app.js";
 import { generateTokenPair } from "../../lib/auth-helpers.js";
+import { zValidator } from "../../middleware/zod-validator.js";
 
 const app = new Hono<AppEnv>();
 const getConfig = () => loadConfig();

@@ -4,6 +4,8 @@
 
 import { z } from "zod";
 
+import { partialUpdate } from "./partial-update.js";
+
 // ============================================================
 // Registration & Auth Schemas
 // ============================================================
@@ -85,7 +87,8 @@ export const ProfileCreateSchema = z.object({
   localContext: z.string().max(300, "Local context must be at most 300 characters").optional(),
 });
 
-export const ProfileUpdateSchema = ProfileCreateSchema.partial();
+// partialUpdate, not .partial(): a PATCH that omits serviceRadius must not reset it to the default.
+export const ProfileUpdateSchema = partialUpdate(ProfileCreateSchema);
 
 // ============================================================
 // Token Schemas
@@ -99,7 +102,7 @@ export const SpendTokensSchema = z.object({
     "spend_analytics",
     "spend_custom",
   ]),
-  referenceId: z.string().uuid().optional(),
+  referenceId: z.guid("Invalid UUID").optional(),
   referenceType: z
     .enum(["problem", "solution", "mission", "circle"])
     .optional(),
@@ -113,7 +116,7 @@ export const SpendTokensSchema = z.object({
 
 export const OrientationProgressSchema = z.object({
   step: z.number().int().min(1).max(5), // 5 steps total
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // ============================================================

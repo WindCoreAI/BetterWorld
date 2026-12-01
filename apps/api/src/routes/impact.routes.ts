@@ -21,7 +21,7 @@ impactRoutes.get("/chain/:problemId", async (c) => {
   }
 
   const problemId = c.req.param("problemId");
-  const parsed = z.string().uuid().safeParse(problemId);
+  const parsed = z.guid("Invalid UUID").safeParse(problemId);
   if (!parsed.success) {
     return c.json({
       ok: false,

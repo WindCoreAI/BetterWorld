@@ -4,7 +4,6 @@
 
 import { humans, sessions } from "@betterworld/db";
 import { LoginSchema } from "@betterworld/shared/schemas/human";
-import { zValidator } from "@hono/zod-validator";
 import bcrypt from "bcrypt";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -13,6 +12,7 @@ import type { AppEnv } from "../../app.js";
 import { generateTokenPair, hashToken } from "../../lib/auth-helpers.js";
 import { getDb, getRedis } from "../../lib/container.js";
 import { logger } from "../../middleware/logger.js";
+import { zValidator } from "../../middleware/zod-validator.js";
 
 const app = new Hono<AppEnv>();
 

@@ -14,15 +14,15 @@ import { CareMomentService, CareMomentError } from "../services/care-moment.serv
 const careMomentRoutes = new Hono<AppEnv>();
 
 const cheerSchema = z.object({
-  targetHumanId: z.string().uuid(),
-  notificationId: z.string().uuid().optional(),
+  targetHumanId: z.guid("Invalid UUID"),
+  notificationId: z.guid("Invalid UUID").optional(),
   includeGift: z.boolean().default(false),
 });
 
 const celebrateSchema = z.object({
-  targetHumanId: z.string().uuid(),
+  targetHumanId: z.guid("Invalid UUID"),
   milestoneType: z.enum(["mission_count", "tier_promotion", "streak_record"]),
-  notificationId: z.string().uuid().optional(),
+  notificationId: z.guid("Invalid UUID").optional(),
   includeGift: z.boolean().default(false),
 });
 
