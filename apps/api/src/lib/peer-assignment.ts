@@ -42,6 +42,9 @@ export async function selectPeerReviewers(
         SELECT h.id FROM humans h
         WHERE h.id != ${submitterHumanId}
           AND h.is_active = true
+          -- An account that never confirmed its email cannot sign in to review,
+          -- so it must not count towards "there are enough reviewers".
+          AND h.email_verified = true
           AND h.id NOT IN (
             -- Direct: anyone who reviewed submitter or was reviewed by submitter
             SELECT reviewer_human_id FROM review_history WHERE submitter_human_id = ${submitterHumanId}

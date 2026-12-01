@@ -16,6 +16,7 @@ import register from "./register.js";
 import resendCode from "./resendCode.js";
 import verifyEmail from "./verifyEmail.js";
 import { logger } from "../../middleware/logger.js";
+import { getClientIp } from "../../middleware/rate-limit.js";
 
 const auth = new Hono();
 
@@ -33,7 +34,12 @@ function authRateLimit(opts: { limit: number; windowSec: number; prefix: string 
       return;
     }
 
-    const ip = c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ?? "unknown";
+    // The same client-address rules as the global limiter. This used to take the
+    // first X-Forwarded-For entry as sent by the client: a caller could choose a
+    // new bucket for every attempt, and wherever no proxy set the header every
+    // visitor shared the bucket "unknown" — three sign-ups per five minutes for
+    // the whole instance.
+    const ip = getClientIp(c);
     const key = `auth:rl:${opts.prefix}:${ip}`;
     const now = Date.now();
     const windowMs = opts.windowSec * 1000;
@@ -60,13 +66,19 @@ function authRateLimit(opts: { limit: number; windowSec: number; prefix: string 
   });
 }
 
-// Apply rate limits to sensitive endpoints
-// Login: 20 attempts per 5 minutes per IP
-auth.use("/login/*", authRateLimit({ limit: 20, windowSec: 300, prefix: "login" }));
-// Register: 3 accounts per 5 minutes per IP
-auth.use("/register/*", authRateLimit({ limit: 3, windowSec: 300, prefix: "register" }));
-// Verify email: 10 attempts per 5 minutes per IP (6-digit brute-force protection)
-auth.use("/verify-email/*", authRateLimit({ limit: 10, windowSec: 300, prefix: "verify" }));
+/** A per-IP limit that an operator can change, e.g. for an event where many people sign up from one network. */
+function limitFromEnv(name: string, fallback: number): number {
+  const value = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+// Apply rate limits to sensitive endpoints (all per client IP, per 5 minutes)
+// Login: 20 attempts
+auth.use("/login/*", authRateLimit({ limit: limitFromEnv("AUTH_LOGIN_LIMIT", 20), windowSec: 300, prefix: "login" }));
+// Register: 3 accounts
+auth.use("/register/*", authRateLimit({ limit: limitFromEnv("AUTH_REGISTER_LIMIT", 3), windowSec: 300, prefix: "register" }));
+// Verify email: 10 attempts (6-digit brute-force protection)
+auth.use("/verify-email/*", authRateLimit({ limit: limitFromEnv("AUTH_VERIFY_LIMIT", 10), windowSec: 300, prefix: "verify" }));
 
 // Email/Password routes
 auth.route("/register", register);
