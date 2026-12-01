@@ -6,7 +6,7 @@
  * GET /admin/shadow/validators — Validator pool overview
  */
 import { spotChecks, validatorPool } from "@betterworld/db";
-import { and, eq, desc, sql, count, avg } from "drizzle-orm";
+import { and, eq, desc, lt, sql, count, avg } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -285,7 +285,7 @@ shadowAdminRoutes.get("/spot-checks/disagreements", requireAdmin(), async (c) =>
   }
 
   if (cursor) {
-    conditions.push(sql`${spotChecks.createdAt} < ${new Date(cursor)}`);
+    conditions.push(lt(spotChecks.createdAt, new Date(cursor)));
   }
 
   const rows = await db

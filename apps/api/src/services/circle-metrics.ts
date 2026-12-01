@@ -8,7 +8,7 @@
  * - Post count
  */
 import { circleMembers, circlePosts, circleMissions, missionClaims, humanProfiles } from "@betterworld/db";
-import { and, eq, count, sql, desc, inArray } from "drizzle-orm";
+import { and, eq, count, gte, sql, desc, inArray } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 export interface CircleMetrics {
@@ -104,7 +104,7 @@ export class CircleMetricsService {
         .where(
           and(
             inArray(missionClaims.humanId, memberIds),
-            sql`${missionClaims.claimedAt} >= ${thirtyDaysAgo}`,
+            gte(missionClaims.claimedAt, thirtyDaysAgo),
           ),
         );
       activeMemberCount = Number(activeResult?.count) || 0;

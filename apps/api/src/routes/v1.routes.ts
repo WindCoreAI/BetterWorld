@@ -169,21 +169,29 @@ v1Routes.route("/intelligence", intelligenceRoutes);
 // Sprint 18 routes — Cooperative Depth & Governance
 v1Routes.route("/mentorships", mentorshipRoutes);
 v1Routes.route("/", missionBuddyRoutes);            // Nested under /missions/:id/claims
-v1Routes.route("/moderator", moderatorRoutes);
-v1Routes.route("/learning-pathways", learningPathwayRoutes);
-v1Routes.route("/case-studies", caseStudyRoutes);
 v1Routes.route("/", humanSolutionRoutes);            // Nested under /problems/:id/solutions
+// The groups below declare their full paths themselves ("/circles/:id",
+// "/admin/challenges", …), so they are mounted at the root. They used to be
+// mounted under their own name as well, which put every one of them at a
+// doubled path (/circles/circles, /feed/feed, …) that nothing ever called:
+// nine pages in the web app's navigation got a 404 for everything they loaded.
+v1Routes.route("/", moderatorRoutes);
+v1Routes.route("/", learningPathwayRoutes);
+v1Routes.route("/", caseStudyRoutes);
+v1Routes.route("/", discoverRoutes);
+v1Routes.route("/", feedRoutes);
+v1Routes.route("/", governanceRoutes);
+v1Routes.route("/", challengeRoutes);
+v1Routes.route("/", circleRoutes);
+v1Routes.route("/", achievementRoutes);
+v1Routes.route("/", endorsementEnhancementRoutes);
+v1Routes.route("/", teachingRoutes);
+v1Routes.route("/", ambassadorRoutes);
+v1Routes.route("/", adminModeratorRoutes);
+// Proposing a mission as a person is not finished (it writes a status the
+// database does not have, and nothing reviews the result), so it stays at its
+// old, unreachable address rather than being offered half-working.
 v1Routes.route("/missions", humanMissionRoutes);
-v1Routes.route("/discover", discoverRoutes);
-v1Routes.route("/feed", feedRoutes);
-v1Routes.route("/governance", governanceRoutes);
-v1Routes.route("/challenges", challengeRoutes);
-v1Routes.route("/circles", circleRoutes);
-v1Routes.route("/achievements", achievementRoutes);
-v1Routes.route("/endorsements", endorsementEnhancementRoutes);
-v1Routes.route("/teaching", teachingRoutes);
-v1Routes.route("/ambassador", ambassadorRoutes);
-v1Routes.route("/admin/moderator", adminModeratorRoutes);
 
 // Sprint 19 routes — Human-First Agent Onboarding
 v1Routes.route("/my-agents", myAgentsRoutes);

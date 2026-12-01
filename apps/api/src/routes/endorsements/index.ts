@@ -11,6 +11,7 @@ import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { parseUuidParam } from "../../lib/validation.js";
 import { humanAuth } from "../../middleware/humanAuth.js";
 
 const endorsementRoutes = new Hono<AppEnv>();
@@ -21,7 +22,7 @@ endorsementRoutes.patch("/endorsements/:id/narrative", humanAuth(), async (c) =>
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const endorsementId = c.req.param("id");
+  const endorsementId = parseUuidParam(c.req.param("id"));
   const body = await c.req.json();
   const parsed = narrativeSchema.parse(body);
 
@@ -60,7 +61,7 @@ endorsementRoutes.post("/endorsements/:id/feature", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const endorsementId = c.req.param("id");
+  const endorsementId = parseUuidParam(c.req.param("id"));
 
   const [endorsement] = await db
     .select({

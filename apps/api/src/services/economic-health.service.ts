@@ -7,7 +7,7 @@
  */
 import { agents, agentCreditTransactions, validatorPool } from "@betterworld/db";
 import { HARDSHIP_THRESHOLD } from "@betterworld/shared";
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, gte } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import { logger } from "../middleware/logger.js";
@@ -52,7 +52,7 @@ export async function computeSnapshot(
       sinkTotal: sql<string>`COALESCE(ABS(SUM(CASE WHEN ${agentCreditTransactions.amount} < 0 THEN ${agentCreditTransactions.amount} ELSE 0 END)), 0)`,
     })
     .from(agentCreditTransactions)
-    .where(sql`${agentCreditTransactions.createdAt} >= ${periodStart}`);
+    .where(gte(agentCreditTransactions.createdAt, periodStart));
 
   const faucetTotal = Number(txAgg?.faucetTotal ?? 0);
   const sinkTotal = Number(txAgg?.sinkTotal ?? 0);

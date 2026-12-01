@@ -11,6 +11,7 @@ import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { parseUuidParam } from "../../lib/validation.js";
 import { humanAuth } from "../../middleware/humanAuth.js";
 
 const ambassadorRoutes = new Hono<AppEnv>();
@@ -63,7 +64,7 @@ ambassadorRoutes.post("/ambassador/welcome/:newcomerHumanId", humanAuth(), async
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const newcomerHumanId = c.req.param("newcomerHumanId");
+  const newcomerHumanId = parseUuidParam(c.req.param("newcomerHumanId"), "newcomerHumanId");
 
   if (human.id === newcomerHumanId) {
     return c.json({ ok: false, error: "CANNOT_WELCOME_SELF", message: "Cannot welcome yourself" }, 400);

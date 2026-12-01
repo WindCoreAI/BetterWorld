@@ -11,7 +11,7 @@ import {
   EVIDENCE_REVIEW_EXPIRY_HOURS,
   MIN_EVIDENCE_REVIEWERS,
 } from "@betterworld/shared";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, isNull, lt, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type Redis from "ioredis";
 
@@ -92,7 +92,7 @@ export async function assignEvidenceReviewers(
       and(
         eq(validatorPool.isActive, true),
         // Not currently suspended (null or past)
-        sql`(${validatorPool.suspendedUntil} IS NULL OR ${validatorPool.suspendedUntil} < ${now})`,
+        or(isNull(validatorPool.suspendedUntil), lt(validatorPool.suspendedUntil, now)),
       ),
     );
 

@@ -14,7 +14,7 @@ BetterWorld is not yet running as a public service. You can run your own instanc
 
 **Works in the browser** (walked through on a phone-sized screen): signing up, finding and claiming a mission, submitting evidence, seeing the result and the reward, reviewing other people's evidence, and the operator pages for reviewing content and evidence.
 
-**Built, but not yet verified end to end:** the social and community features described below (follows, discussions, mentorship, challenges and others), the Open311 connectors for San Francisco, New York and Seattle (included, but not running on a schedule), and the AI review paths against a live model (covered by tests with a stubbed model; without a key everything goes to human review).
+**Built, but not yet verified end to end:** the social and community features described below (follows, discussions, mentorship, circles, challenges and others) — their pages load, but creating and changing things through them has not been checked, and proposing a mission as a person is not finished; the Open311 connectors for San Francisco, New York and Seattle (included, but not running on a schedule), and the AI review paths against a live model (covered by tests with a stubbed model; without a key everything goes to human review).
 
 ---
 
