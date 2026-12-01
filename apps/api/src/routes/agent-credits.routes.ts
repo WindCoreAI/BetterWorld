@@ -24,7 +24,8 @@ const balanceQuerySchema = z.object({
     .transform((v) => parseInt(v, 10))
     .pipe(z.number().int().min(1).max(100))
     .optional()
-    .default("20"),
+    // zod 4: a default is the output value (it is no longer parsed as input)
+    .default(20),
 });
 
 // GET /agents/credits/balance
@@ -98,7 +99,7 @@ const economyStatusQuerySchema = z.object({
     .transform((v) => parseInt(v, 10))
     .pipe(z.number().int().min(1).max(30))
     .optional()
-    .default("7"),
+    .default(7),
 });
 
 agentCreditsRoutes.get("/economy-status", requireAgent(), async (c) => {

@@ -19,7 +19,7 @@ export const reputationBreakdownSchema = z.object({
 });
 
 export const reputationScoreSchema = z.object({
-  humanId: z.string().uuid(),
+  humanId: z.guid("Invalid UUID"),
   totalScore: z.number().min(0),
   tier: reputationTierSchema,
   tierMultiplier: z.number().min(1),
@@ -40,7 +40,7 @@ export const reputationScoreSchema = z.object({
 });
 
 export const reputationHistoryEntrySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid("Invalid UUID"),
   scoreBefore: z.number(),
   scoreAfter: z.number(),
   delta: z.number(),
@@ -48,12 +48,12 @@ export const reputationHistoryEntrySchema = z.object({
   eventSourceType: z.string().nullable(),
   tierBefore: reputationTierSchema.nullable(),
   tierAfter: reputationTierSchema.nullable(),
-  metadata: z.record(z.unknown()).nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.string().datetime(),
 });
 
 export const endorsementCreateSchema = z.object({
-  toHumanId: z.string().uuid(),
+  toHumanId: z.guid("Invalid UUID"),
   reason: z.string().min(10).max(500),
 });
 
@@ -73,7 +73,7 @@ export const gracePeriodSchema = z.object({
 });
 
 export const reputationHistoryQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   event_type: z.string().optional(),
 });

@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   buildStoragePath,
+  checkStorage,
   contentTypeForKey,
   getSignedUrl,
   isLocalStorage,
@@ -168,6 +169,38 @@ describe("local signed links", () => {
 
   it("does not throw for an unusable key — a list endpoint must not fail on one bad row", async () => {
     expect(await getSignedUrl("../../etc/passwd")).toBe("");
+  });
+});
+
+describe("checkStorage (startup check)", () => {
+  it("reports a writable local directory and leaves nothing behind", async () => {
+    const dir = path.join(storageDir, "fresh", "nested");
+    process.env.LOCAL_STORAGE_DIR = dir;
+
+    expect(await checkStorage()).toEqual({ mode: "local-disk", directory: dir, writable: true });
+    expect(await fs.readdir(dir)).toEqual([]); // created, and the probe file is gone
+  });
+
+  it("reports a directory it cannot write to, with the reason", async () => {
+    // A path below a regular file can never be created, whoever runs the test.
+    const blocker = path.join(storageDir, "not-a-directory");
+    await fs.writeFile(blocker, "x");
+    process.env.LOCAL_STORAGE_DIR = path.join(blocker, "storage");
+
+    const result = await checkStorage();
+
+    expect(result.mode).toBe("local-disk");
+    expect(result.writable).toBe(false);
+    expect(result.error).toMatch(/ENOTDIR|EEXIST|EACCES/);
+  });
+
+  it("does not touch the disk when object storage is configured", async () => {
+    process.env.SUPABASE_URL = "https://proj.supabase.co";
+    process.env.SUPABASE_SERVICE_KEY = "service-key";
+    process.env.LOCAL_STORAGE_DIR = path.join(storageDir, "must-not-be-created");
+
+    expect(await checkStorage()).toEqual({ mode: "object-storage", writable: true });
+    await expect(fs.stat(path.join(storageDir, "must-not-be-created"))).rejects.toThrow();
   });
 });
 

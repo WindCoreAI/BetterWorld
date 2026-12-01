@@ -16,7 +16,7 @@ export const enrollPathwaySchema = z.object({
 });
 
 export const markCaseStudyReadSchema = z.object({
-  caseStudyId: z.string().uuid(),
+  caseStudyId: z.guid("Invalid UUID"),
 });
 
 export type EnrollPathwayInput = z.infer<typeof enrollPathwaySchema>;

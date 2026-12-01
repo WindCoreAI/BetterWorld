@@ -8,7 +8,7 @@ export const reportMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 /** Systemic issue in a report */
 export const systemicIssueSchema = z.object({
-  clusterId: z.string().uuid(),
+  clusterId: z.guid("Invalid UUID"),
   title: z.string(),
   memberCount: z.number(),
   cities: z.array(z.string()),
@@ -16,7 +16,7 @@ export const systemicIssueSchema = z.object({
 
 /** Cross-city adoption record */
 export const crossCityAdoptionSchema = z.object({
-  solutionId: z.string().uuid(),
+  solutionId: z.guid("Invalid UUID"),
   title: z.string(),
   adoptedCities: z.array(z.string()),
 });

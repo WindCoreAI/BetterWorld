@@ -22,7 +22,7 @@ const patternRoutes = new Hono<AppEnv>();
 // ── Schemas ──────────────────────────────────────────────────
 
 const listQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   domain: z.string().optional(),
   city: z.string().optional(),

@@ -8,7 +8,6 @@ import crypto from "crypto";
 
 import { humans, humanProfiles, tokenTransactions } from "@betterworld/db";
 import { SpendTokensSchema } from "@betterworld/shared/schemas/human";
-import { zValidator } from "@hono/zod-validator";
 import { eq, and, lt, desc } from "drizzle-orm";
 import { Hono } from "hono";
 
@@ -17,6 +16,7 @@ import { getDb, getRedis } from "../../lib/container.js";
 import { getTokenTotals } from "../../lib/token-totals.js";
 import { humanAuth } from "../../middleware/humanAuth";
 import { logger } from "../../middleware/logger.js";
+import { zValidator } from "../../middleware/zod-validator.js";
 
 const app = new Hono<AppEnv>();
 

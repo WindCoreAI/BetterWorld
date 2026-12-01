@@ -480,7 +480,7 @@ evidenceRoutes.post("/:missionId/evidence", humanAuth(), async (c) => {
 // GET /api/v1/missions/:missionId/evidence - List evidence
 // ---------------------------------------------------------------------------
 const listQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

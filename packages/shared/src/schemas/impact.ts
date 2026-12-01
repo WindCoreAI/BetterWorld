@@ -46,7 +46,7 @@ export const heatmapQuerySchema = z.object({
 export const portfolioVisibilitySchema = z.enum(["public", "private"]);
 
 export const portfolioSchema = z.object({
-  humanId: z.string().uuid(),
+  humanId: z.guid("Invalid UUID"),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   reputation: z.object({
@@ -64,7 +64,7 @@ export const portfolioSchema = z.object({
   }),
   missions: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.guid("Invalid UUID"),
       title: z.string(),
       domain: z.string(),
       thumbnailUrl: z.string().nullable(),

@@ -35,7 +35,7 @@ const peerReviewRoutes = new Hono<AppEnv>();
 // GET /api/v1/peer-reviews/pending - List pending reviews
 // ---------------------------------------------------------------------------
 const pendingQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(10),
 });
 
@@ -388,7 +388,7 @@ peerReviewRoutes.post("/:evidenceId/vote", humanAuth(), async (c) => {
 // GET /api/v1/peer-reviews/history - List past votes
 // ---------------------------------------------------------------------------
 const historyQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

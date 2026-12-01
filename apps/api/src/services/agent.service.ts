@@ -9,6 +9,8 @@ import { eq, and, sql, desc, asc } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type Redis from "ioredis";
 
+import { isUniqueViolation } from "../lib/db-errors.js";
+
 const BCRYPT_ROUNDS = 12;
 const API_KEY_BYTES = 32;
 const PREFIX_LENGTH = 12;
@@ -110,7 +112,7 @@ export class AgentService {
       agent = inserted;
     } catch (err: unknown) {
       // Handle unique constraint violation (race condition)
-      if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      if (isUniqueViolation(err)) {
         throw new AppError("USERNAME_TAKEN", "Username is already taken");
       }
       throw err;
@@ -559,7 +561,7 @@ export class AgentService {
         .returning({ id: agents.id, username: agents.username, claimStatus: agents.claimStatus });
       agent = inserted;
     } catch (err: unknown) {
-      if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      if (isUniqueViolation(err)) {
         throw new AppError("USERNAME_TAKEN", "Username is already taken");
       }
       throw err;

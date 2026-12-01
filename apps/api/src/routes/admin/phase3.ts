@@ -1073,7 +1073,7 @@ phase3AdminRoutes.put("/privacy/:observationId/retry", requireAdmin(), async (c)
   const observationId = c.req.param("observationId");
 
   // Validate UUID
-  const uuidParsed = z.string().uuid().safeParse(observationId);
+  const uuidParsed = z.guid("Invalid UUID").safeParse(observationId);
   if (!uuidParsed.success) {
     return c.json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid observation ID" }, requestId: c.get("requestId") }, 422);
   }

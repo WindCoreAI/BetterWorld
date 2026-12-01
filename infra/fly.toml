@@ -4,6 +4,12 @@ primary_region = "iad"
 [build]
   dockerfile = "infra/Dockerfile"
 
+# Bring the database up to date before the new version takes traffic. Without
+# this a deploy with new migrations starts against the old schema. The command
+# also creates the PostgreSQL extensions the schema needs, and is safe to re-run.
+[deploy]
+  release_command = "./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts"
+
 [http_service]
   internal_port = 4000
   force_https = true

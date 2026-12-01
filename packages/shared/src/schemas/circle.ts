@@ -23,7 +23,7 @@ export const circlePostSchema = z.object({
 });
 
 export const shareCircleMissionSchema = z.object({
-  missionId: z.string().uuid(),
+  missionId: z.guid("Invalid UUID"),
 });
 
 export type CreateCircleInput = z.infer<typeof createCircleSchema>;

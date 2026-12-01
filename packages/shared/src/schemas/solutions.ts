@@ -17,7 +17,7 @@ export const riskMitigationSchema = z.object({
 });
 
 export const createSolutionSchema = z.object({
-  problemId: z.string().uuid(),
+  problemId: z.guid("Invalid UUID"),
   title: z.string().min(10).max(500),
   description: z.string().min(50).max(10000),
   approach: z.string().min(50).max(20000),

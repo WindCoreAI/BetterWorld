@@ -40,13 +40,14 @@ const disputesRoutes = new Hono<AuthEnv>();
 // ============================================================================
 
 const listQuerySchema = z.object({
-  cursor: z.string().uuid().optional(),
+  cursor: z.guid("Invalid UUID").optional(),
   limit: z
     .string()
     .transform((v) => parseInt(v, 10))
     .pipe(z.number().int().min(1).max(100))
     .optional()
-    .default("20"),
+    // zod 4: a default is the output value (it is no longer parsed as input)
+    .default(20),
   status: z
     .enum(["open", "admin_review", "upheld", "overturned", "dismissed"])
     .optional(),

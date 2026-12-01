@@ -15,7 +15,7 @@ import { NotificationService } from "../services/notification.service.js";
 
 const connectionRoutes = new Hono<AppEnv>();
 
-const uuidSchema = z.string().uuid();
+const uuidSchema = z.guid("Invalid UUID");
 
 const listQuerySchema = paginationQuerySchema.extend({
   domain: z.string().optional(),

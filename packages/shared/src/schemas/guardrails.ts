@@ -27,14 +27,14 @@ export const layerBResultSchema = z.object({
 // Evaluation request schema (POST /api/v1/guardrails/evaluate)
 export const evaluationRequestSchema = z.object({
   contentType: contentTypeSchema,
-  contentId: z.string().uuid(),
-  content: z.record(z.unknown()), // Flexible content object
+  contentId: z.guid("Invalid UUID"),
+  content: z.record(z.string(), z.unknown()), // Flexible content object
 });
 
 // Evaluation response schema (202 Accepted)
 export const evaluationResponseSchema = z.object({
-  evaluationId: z.string().uuid(),
-  contentId: z.string().uuid(),
+  evaluationId: z.guid("Invalid UUID"),
+  contentId: z.guid("Invalid UUID"),
   status: z.literal("pending"),
   queuePosition: z.number().int().nonnegative(),
 });
@@ -43,14 +43,14 @@ export const evaluationResponseSchema = z.object({
 export const evaluationStatusResponseSchema = z.discriminatedUnion("status", [
   // Pending
   z.object({
-    evaluationId: z.string().uuid(),
+    evaluationId: z.guid("Invalid UUID"),
     status: z.literal("pending"),
     startedAt: z.string().datetime(),
     elapsedSeconds: z.number().nonnegative(),
   }),
   // Completed
   z.object({
-    evaluationId: z.string().uuid(),
+    evaluationId: z.guid("Invalid UUID"),
     status: z.literal("completed"),
     finalDecision: guardrailDecisionSchema,
     alignmentScore: z.number().min(0).max(1).nullable(),

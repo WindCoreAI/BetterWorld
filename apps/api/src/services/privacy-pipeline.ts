@@ -12,7 +12,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import pino from "pino";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 
 const logger = pino({ name: "privacy-pipeline" });
 
@@ -295,7 +295,7 @@ async function blurRegions(
   const metadata = await sharp(imageBuffer).metadata();
   if (!metadata.width || !metadata.height) return imageBuffer;
 
-  const compositeOps: sharp.OverlayOptions[] = [];
+  const compositeOps: OverlayOptions[] = [];
 
   for (const region of regions) {
     // Ensure region is within bounds

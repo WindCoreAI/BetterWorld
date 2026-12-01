@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 export const sendMessageSchema = z.object({
-  receiverId: z.string().uuid(),
+  receiverId: z.guid("Invalid UUID"),
   content: z.string().min(1).max(5000),
-  threadId: z.string().uuid().optional(),
+  threadId: z.guid("Invalid UUID").optional(),
 });
 
 export const messageListQuerySchema = z.object({

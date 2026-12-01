@@ -20,7 +20,7 @@ export const createChallengeSchema = z.object({
 });
 
 export const joinChallengeSchema = z.object({
-  challengeId: z.string().uuid(),
+  challengeId: z.guid("Invalid UUID"),
 });
 
 export type CreateChallengeInput = z.infer<typeof createChallengeSchema>;
