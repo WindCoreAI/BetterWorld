@@ -18,16 +18,45 @@ const TRUSTED_PROXY_SET = new Set(
 );
 
 /**
+ * A request the server makes to itself: the MCP endpoint calling a REST route
+ * in-process on behalf of whoever called it.
+ *
+ * It is passed as the application's `env` argument (`app.fetch(request, env)`),
+ * which is built by the server and never from request data, so a client cannot
+ * forge it the way it could forge a header.
+ */
+export interface InternalCall {
+  /** IP of the client that made the outer request. */
+  clientIp: string;
+}
+
+export function internalCallOf(c: Context): InternalCall | undefined {
+  return (c.env as { internalCall?: InternalCall } | undefined)?.internalCall;
+}
+
+/** Address of the TCP peer, when the runtime exposes it (the Node server does; `app.request` in tests does not). */
+function socketAddress(c: Context): string | undefined {
+  const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
+  return incoming?.socket?.remoteAddress || undefined;
+}
+
+/**
  * Extract a reliable client IP for rate-limiting.
  *
  * Priority:
- * 1. Fly-Client-IP header — set by Fly.io edge, not user-controllable
- * 2. X-Forwarded-For first hop — only if the connecting IP is a trusted proxy
- * 3. Direct connection IP via Hono's c.req.header("x-real-ip") or "unknown"
+ * 1. The outer client's IP, for a request the server makes to itself
+ * 2. Fly-Client-IP header — only when running on Fly.io, where the edge sets it
+ * 3. X-Forwarded-For first hop — only if the connecting IP is a trusted proxy
+ * 4. X-Real-IP (set by most reverse proxies), then the socket address
  */
 export function getClientIp(c: Context): string {
-  // Fly.io always sets this at the edge — cannot be spoofed by clients
-  const flyClientIp = c.req.header("Fly-Client-IP");
+  const internal = internalCallOf(c);
+  if (internal) return internal.clientIp;
+
+  // Fly's edge always sets this and strips any value the client sent. Anywhere
+  // else it is just a header the client controls: trusting it let a caller pick
+  // a new rate-limit bucket for every request.
+  const flyClientIp = process.env.FLY_APP_NAME ? c.req.header("Fly-Client-IP") : undefined;
   if (flyClientIp) {
     return flyClientIp.trim();
   }
@@ -42,8 +71,10 @@ export function getClientIp(c: Context): string {
     }
   }
 
-  // Fall back to X-Real-IP (set by most reverse proxies) or unknown
-  return connectingIp || "unknown";
+  // Fall back to X-Real-IP (set by most reverse proxies), then to the address
+  // the connection actually came from, so that direct callers are not all
+  // counted as one "unknown" client.
+  return connectingIp || socketAddress(c) || "unknown";
 }
 
 /**
@@ -53,6 +84,16 @@ export function getClientIp(c: Context): string {
  */
 export function rateLimit(overrides?: Partial<Record<RateLimitRole, { limit: number; window: number }>>) {
   return createMiddleware<AuthEnv>(async (c, next) => {
+    // A request the server makes to itself was already counted by the global
+    // limiter when the outer request came in; counting it there again would
+    // charge one MCP tool call twice. Only that first, global check is skipped:
+    // a limiter a route adds for itself still applies.
+    if (internalCallOf(c) && !c.get("globalRateLimitWaived" as never)) {
+      c.set("globalRateLimitWaived" as never, true as never);
+      await next();
+      return;
+    }
+
     const { getRedis } = await import("../lib/container.js");
     const redis = getRedis();
 

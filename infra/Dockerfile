@@ -15,6 +15,7 @@ COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 COPY packages/guardrails/package.json packages/guardrails/
+COPY packages/mcp/package.json packages/mcp/
 
 # Production dependencies only: test runners, linters and build tools have no
 # business in the running image, and each one is more surface for the scanner
@@ -53,6 +54,7 @@ COPY packages/db/src packages/db/src
 #   ./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts
 COPY packages/db/drizzle packages/db/drizzle
 COPY packages/guardrails/src packages/guardrails/src
+COPY packages/mcp/src packages/mcp/src
 COPY tsconfig.json ./
 
 ENV NODE_ENV=production
