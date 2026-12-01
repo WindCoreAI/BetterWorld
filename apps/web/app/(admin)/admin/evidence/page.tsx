@@ -89,7 +89,7 @@ function EvidenceCard({ item, onResolved }: { item: EvidenceReviewItem; onResolv
       )}
       {item.appealReason && (
         <p className="rounded-lg bg-charcoal/5 p-3 text-sm text-charcoal">
-          <span className="font-medium">Why this needs you: </span>
+          <span className="font-medium">Why a person is deciding this: </span>
           {item.appealReason}
         </p>
       )}
@@ -133,17 +133,24 @@ function EvidenceCard({ item, onResolved }: { item: EvidenceReviewItem; onResolv
 
 export default function AdminEvidenceReviewPage() {
   const [items, setItems] = useState<EvidenceReviewItem[] | null>(null);
+  // Evidence that is with peer reviewers. Not the operator's job by default,
+  // but they can decide it when no reviewers turn up.
+  const [withPeers, setWithPeers] = useState<EvidenceReviewItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await evidenceReviewApi.pending();
-    if (res.ok && res.data) {
-      setItems(res.data.disputes);
+    const [needsOperator, inPeerReview] = await Promise.all([
+      evidenceReviewApi.pending("pending"),
+      evidenceReviewApi.pending("peer_review"),
+    ]);
+    if (needsOperator.ok && needsOperator.data) {
+      setItems(needsOperator.data.disputes);
       setError(null);
     } else {
-      setError(res.error?.message ?? "Could not load the review queue");
+      setError(needsOperator.error?.message ?? "Could not load the review queue");
     }
+    setWithPeers(inPeerReview.ok && inPeerReview.data ? inPeerReview.data.disputes : []);
   }, []);
 
   useEffect(() => {
@@ -187,6 +194,23 @@ export default function AdminEvidenceReviewPage() {
             <EvidenceCard key={item.evidenceId} item={item} onResolved={handleResolved} />
           ))}
         </div>
+
+        {withPeers.length > 0 && (
+          <section className="mt-12" aria-labelledby="with-peers-heading">
+            <h2 id="with-peers-heading" className="mb-2 text-xl font-semibold text-charcoal">
+              With peer reviewers ({withPeers.length})
+            </h2>
+            <p className="mb-6 text-sm text-charcoal-light">
+              These are waiting for other participants to review them, and come to you automatically after three days
+              without a verdict. If nobody is reviewing, you can decide them now.
+            </p>
+            <div className="space-y-6">
+              {withPeers.map((item) => (
+                <EvidenceCard key={item.evidenceId} item={item} onResolved={handleResolved} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );

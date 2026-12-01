@@ -1,74 +1,105 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 
 import { ReviewQueue } from "../../src/components/reviews/ReviewQueue";
-import { API_BASE } from "../../src/lib/api";
+import { useHumanAuth } from "../../src/hooks/useHumanAuth";
+import { peerReviewApi, type PendingPeerReview } from "../../src/lib/humanApi";
+import { rememberReturnTo } from "../../src/lib/returnTo";
 
-interface PendingReview {
-  evidenceId: string;
-  missionTitle: string;
-  missionDescription: string;
-  evidenceType: string;
-  contentUrl: string | null;
-  thumbnailUrl: string | null;
-  gpsDistanceMeters: number | null;
-}
-
+/**
+ * Evidence from other people that is waiting for this person's review.
+ *
+ * This page used to call the API with no credentials. Every request was
+ * refused, the failure was swallowed, and the page said "No pending reviews" —
+ * so evidence sent to peer review could never be reviewed in the browser.
+ */
 export default function ReviewsPage() {
-  const [reviews, setReviews] = useState<PendingReview[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { isAuthenticated, loading: authLoading } = useHumanAuth();
+  const [reviews, setReviews] = useState<PendingPeerReview[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await peerReviewApi.pending();
+    if (res.ok && res.data) {
+      setReviews(res.data.reviews);
+      setError(null);
+    } else {
+      setError(res.error?.message ?? "Could not load the reviews waiting for you");
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadReviews() {
-      try {
-        const res = await fetch(`${API_BASE}/api/v1/peer-reviews/pending`);
-        if (res.ok) {
-          const data = await res.json();
-          setReviews(data.data.reviews);
-        }
-      } catch {
-        // Non-fatal
-      } finally {
-        setLoading(false);
+    if (isAuthenticated) void load();
+  }, [isAuthenticated, load]);
+
+  const handleVote = useCallback(
+    async (evidenceId: string, verdict: "approve" | "reject", confidence: number, reasoning: string) => {
+      const res = await peerReviewApi.vote(evidenceId, { verdict, confidence, reasoning });
+      if (!res.ok) {
+        // Shown on the card that was being voted on.
+        throw new Error(res.error?.message ?? "Your review could not be recorded");
       }
-    }
-    loadReviews();
-  }, []);
+      setReviews((current) => (current ?? []).filter((review) => review.evidenceId !== evidenceId));
+      setNotice(
+        res.data?.rewardAmount
+          ? `Review recorded. You earned ${res.data.rewardAmount} IT.`
+          : "Review recorded. Thank you.",
+      );
+    },
+    [],
+  );
 
-  const handleVote = useCallback(async (
-    evidenceId: string,
-    verdict: "approve" | "reject",
-    confidence: number,
-    reasoning: string,
-  ) => {
-    const res = await fetch(`${API_BASE}/api/v1/peer-reviews/${evidenceId}/vote`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ verdict, confidence, reasoning }),
-    });
+  if (authLoading) {
+    return <main className="max-w-2xl mx-auto p-6 text-center text-charcoal-light">Loading...</main>;
+  }
 
-    if (!res.ok) {
-      const data = await res.json();
-      throw new Error(data.error?.message || "Vote failed");
-    }
-
-    // Remove from list
-    setReviews((prev) => prev.filter((r) => r.evidenceId !== evidenceId));
-  }, []);
-
-  if (loading) {
+  if (!isAuthenticated) {
     return (
-      <div className="max-w-2xl mx-auto p-6 text-center text-gray-500">
-        Loading reviews...
-      </div>
+      <main className="max-w-2xl mx-auto p-6 text-center">
+        <h1 className="text-2xl font-bold text-charcoal mb-3">Peer Reviews</h1>
+        <p className="text-charcoal-light mb-4">Sign in to review evidence submitted by other people.</p>
+        <Link
+          href="/auth/human/login"
+          onClick={() => rememberReturnTo("/reviews")}
+          className="inline-block px-6 py-2 bg-terracotta text-cream rounded-lg hover:bg-terracotta-dark transition-colors"
+        >
+          Sign in
+        </Link>
+      </main>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-6">Peer Reviews</h1>
-      <ReviewQueue reviews={reviews} onVote={handleVote} />
-    </div>
+    <main className="max-w-2xl mx-auto p-4">
+      <h1 className="text-2xl font-bold text-charcoal mb-2">Peer Reviews</h1>
+      <p className="text-sm text-charcoal-light mb-6">
+        Look at what someone submitted for a mission and say whether it shows the mission was done. A few independent
+        reviews decide the outcome, and the person who did the work is paid once it is verified.
+      </p>
+
+      {notice && (
+        <p role="status" className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-900">
+          {notice}
+        </p>
+      )}
+
+      {error && (
+        <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+          {error}{" "}
+          <button type="button" onClick={() => void load()} className="underline">
+            Try again
+          </button>
+        </div>
+      )}
+
+      {reviews === null && !error ? (
+        <p className="text-center text-charcoal-light py-12">Loading reviews...</p>
+      ) : (
+        <ReviewQueue reviews={reviews ?? []} onVote={handleVote} />
+      )}
+    </main>
   );
 }
