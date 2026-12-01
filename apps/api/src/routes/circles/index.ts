@@ -13,11 +13,12 @@
  */
 import { circles, circleMembers, circlePosts, circleMissions, missions, humans, tokenTransactions } from "@betterworld/db";
 import { createCircleSchema, circlePostSchema, shareCircleMissionSchema, AppError } from "@betterworld/shared";
-import { and, eq, desc, count, sql } from "drizzle-orm";
+import { and, eq, desc, count, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { parseUuidParam } from "../../lib/validation.js";
 import { humanAuth } from "../../middleware/humanAuth.js";
 
 const circleRoutes = new Hono<AppEnv>();
@@ -139,7 +140,7 @@ circleRoutes.get("/circles/:id", async (c) => {
   const db = getDb();
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
-  const id = c.req.param("id");
+  const id = parseUuidParam(c.req.param("id"));
 
   const [circle] = await db.select().from(circles).where(eq(circles.id, id)).limit(1);
   if (!circle) {
@@ -172,7 +173,7 @@ circleRoutes.post("/circles/:id/join", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const circleId = c.req.param("id");
+  const circleId = parseUuidParam(c.req.param("id"));
 
   // Check circle exists
   const [circle] = await db
@@ -232,7 +233,7 @@ circleRoutes.post("/circles/:id/leave", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const circleId = c.req.param("id");
+  const circleId = parseUuidParam(c.req.param("id"));
 
   const [membership] = await db
     .select({ id: circleMembers.id, role: circleMembers.role })
@@ -292,7 +293,7 @@ circleRoutes.get("/circles/:id/posts", async (c) => {
   const db = getDb();
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
-  const circleId = c.req.param("id");
+  const circleId = parseUuidParam(c.req.param("id"));
   const limit = Math.min(parseInt(c.req.query("limit") ?? "20"), 50);
 
   const posts = await db
@@ -324,7 +325,7 @@ circleRoutes.post("/circles/:id/posts", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const circleId = c.req.param("id");
+  const circleId = parseUuidParam(c.req.param("id"));
   const body = await c.req.json();
   const parsed = circlePostSchema.parse(body);
 
@@ -350,7 +351,7 @@ circleRoutes.post("/circles/:id/posts", humanAuth(), async (c) => {
     .where(
       and(
         eq(circlePosts.authorHumanId, human.id),
-        sql`${circlePosts.createdAt} >= ${todayStart}`,
+        gte(circlePosts.createdAt, todayStart),
       ),
     );
 
@@ -384,7 +385,7 @@ circleRoutes.post("/circles/:id/missions", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const circleId = c.req.param("id");
+  const circleId = parseUuidParam(c.req.param("id"));
   const body = await c.req.json();
   const parsed = shareCircleMissionSchema.parse(body);
 
@@ -446,7 +447,7 @@ circleRoutes.get("/circles/:id/missions", async (c) => {
   const db = getDb();
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
-  const circleId = c.req.param("id");
+  const circleId = parseUuidParam(c.req.param("id"));
 
   const shared = await db
     .select({

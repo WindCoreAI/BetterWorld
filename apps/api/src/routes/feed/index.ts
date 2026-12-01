@@ -5,7 +5,7 @@
  */
 import { feedEvents, humans, follows } from "@betterworld/db";
 import { AppError } from "@betterworld/shared";
-import { and, eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, gte, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
@@ -41,7 +41,7 @@ feedRoutes.get("/feed", humanAuth(), async (c) => {
   // 30-day window
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  conditions.push(sql`${feedEvents.createdAt} >= ${thirtyDaysAgo}`);
+  conditions.push(gte(feedEvents.createdAt, thirtyDaysAgo));
 
   // Prioritize followed users' events, then global
   const items = await db
@@ -60,10 +60,13 @@ feedRoutes.get("/feed", humanAuth(), async (c) => {
     .leftJoin(humans, eq(feedEvents.actorHumanId, humans.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(
-      // Boost events from followed users
-      followedIds.length > 0
-        ? sql`CASE WHEN ${feedEvents.actorHumanId} IN ${followedIds} THEN 0 ELSE 1 END`
-        : sql`1`,
+      // Events from people this person follows first, then newest first. With no
+      // follows there is nothing to boost. (This used to fall back to "ORDER BY
+      // 1", which is not a constant in SQL: it sorts by the first column, the
+      // random id, so the feed came out in no order at all.)
+      ...(followedIds.length > 0
+        ? [sql`CASE WHEN ${inArray(feedEvents.actorHumanId, followedIds)} THEN 0 ELSE 1 END`]
+        : []),
       desc(feedEvents.createdAt),
     )
     .limit(limit + 1);

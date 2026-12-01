@@ -13,6 +13,7 @@ import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { parseUuidParam } from "../../lib/validation.js";
 import { humanAuth } from "../../middleware/humanAuth.js";
 import { requireAdmin } from "../../middleware/requireAdmin.js";
 
@@ -54,7 +55,7 @@ caseStudyRoutes.get("/case-studies/:id", async (c) => {
   const db = getDb();
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
-  const id = c.req.param("id");
+  const id = parseUuidParam(c.req.param("id"));
 
   const [study] = await db
     .select()
@@ -121,7 +122,7 @@ caseStudyRoutes.post("/admin/case-studies/:id/publish", humanAuth(), requireAdmi
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const id = c.req.param("id");
+  const id = parseUuidParam(c.req.param("id"));
 
   const [study] = await db
     .select()

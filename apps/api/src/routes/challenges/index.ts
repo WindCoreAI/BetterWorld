@@ -14,6 +14,7 @@ import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { parseUuidParam } from "../../lib/validation.js";
 import { humanAuth } from "../../middleware/humanAuth.js";
 import { requireAdmin } from "../../middleware/requireAdmin.js";
 import { ChallengeScoringService } from "../../services/challenge-scoring.js";
@@ -51,7 +52,7 @@ challengeRoutes.get("/challenges/:id", async (c) => {
   const db = getDb();
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
-  const id = c.req.param("id");
+  const id = parseUuidParam(c.req.param("id"));
 
   const [challenge] = await db
     .select()
@@ -79,7 +80,7 @@ challengeRoutes.post("/challenges/:id/join", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const challengeId = c.req.param("id");
+  const challengeId = parseUuidParam(c.req.param("id"));
 
   // Verify challenge exists and is active
   const [challenge] = await db
@@ -142,7 +143,7 @@ challengeRoutes.get("/challenges/:id/my-progress", humanAuth(), async (c) => {
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const challengeId = c.req.param("id");
+  const challengeId = parseUuidParam(c.req.param("id"));
 
   const [participant] = await db
     .select({

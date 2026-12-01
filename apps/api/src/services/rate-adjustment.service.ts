@@ -14,7 +14,7 @@ import {
   CIRCUIT_BREAKER_RATIO,
   CIRCUIT_BREAKER_DAYS,
 } from "@betterworld/shared";
-import { sql } from "drizzle-orm";
+import { gte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type Redis from "ioredis";
 
@@ -67,7 +67,7 @@ export async function calculateFaucetSinkRatio(
       sinkTotal: sql<string>`COALESCE(ABS(SUM(CASE WHEN ${agentCreditTransactions.amount} < 0 THEN ${agentCreditTransactions.amount} ELSE 0 END)), 0)`,
     })
     .from(agentCreditTransactions)
-    .where(sql`${agentCreditTransactions.createdAt} >= ${periodStart}`);
+    .where(gte(agentCreditTransactions.createdAt, periodStart));
 
   const faucet = Number(result?.faucetTotal ?? 0);
   const sink = Number(result?.sinkTotal ?? 0);

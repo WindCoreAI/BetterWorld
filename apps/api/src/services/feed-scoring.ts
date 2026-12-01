@@ -7,7 +7,7 @@
  * - Fallback to global activity when < 10 personal items
  */
 import { feedEvents, follows, humanProfiles } from "@betterworld/db";
-import { and, eq, gte, desc, sql } from "drizzle-orm";
+import { and, eq, gte, lt, desc } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import pino from "pino";
 
@@ -63,7 +63,7 @@ export class FeedScoringService {
     const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
     const conditions = [gte(feedEvents.createdAt, thirtyDaysAgo)];
     if (beforeDate) {
-      conditions.push(sql`${feedEvents.createdAt} < ${beforeDate}`);
+      conditions.push(lt(feedEvents.createdAt, beforeDate));
     }
 
     const rawEvents = await this.db
@@ -122,7 +122,7 @@ export class FeedScoringService {
 
     const result = await this.db
       .delete(feedEvents)
-      .where(sql`${feedEvents.createdAt} < ${thirtyDaysAgo}`);
+      .where(lt(feedEvents.createdAt, thirtyDaysAgo));
 
     const deleted = (result as unknown as { rowCount?: number })?.rowCount ?? 0;
     logger.info({ deleted }, "Pruned old feed events");

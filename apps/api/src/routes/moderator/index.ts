@@ -12,6 +12,7 @@ import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { parseUuidParam } from "../../lib/validation.js";
 import { humanAuth } from "../../middleware/humanAuth.js";
 import { ModeratorAuditService } from "../../services/moderator-audit.js";
 
@@ -70,7 +71,7 @@ moderatorRoutes.post("/moderator/queue/:itemId/decide", humanAuth(), async (c) =
   if (!db) throw new AppError("SERVICE_UNAVAILABLE", "Database not available");
 
   const human = c.get("human");
-  const itemId = c.req.param("itemId");
+  const itemId = parseUuidParam(c.req.param("itemId"), "itemId");
 
   // Check moderator status
   const [h] = await db
