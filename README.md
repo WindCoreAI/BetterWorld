@@ -175,6 +175,8 @@ Everything below is off by default; `.env.example` describes each one.
 
 `infra/Dockerfile` (API) and `infra/Dockerfile.worker` (background workers) build production images; for a single machine, run only the API image with `EMBEDDED_WORKERS=true`. The API image brings its own database up to date with `./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts`, which `infra/fly.toml` runs on every release. Evidence files are written to `/data` inside the container unless object storage is configured, so mount a volume there.
 
+Settings a deployment must change from the local defaults: `JWT_SECRET`; `API_URL` and `WEB_URL` (the public addresses, used in the links the API hands out, such as evidence photos); `CORS_ORIGINS` (the web app's address); `ADMIN_EMAILS`; and, for the web build, `NEXT_PUBLIC_API_URL`. The API logs a warning at startup for the ones it can detect.
+
 ---
 
 ## Architecture

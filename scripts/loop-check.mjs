@@ -27,6 +27,9 @@
  *                  ADMIN_EMAILS setting             (default operator@loop.test)
  *   ADMIN_PASSWORD Password for that account         (default Loop_Operator_Pw9)
  *   STEP_TIMEOUT_S Seconds to wait for async steps   (default 60)
+ *   PEER_REVIEW    Set to 1 to also check verification by peer reviewers. That
+ *                  pass signs up three more people, so the API must allow it
+ *                  (start it with AUTH_REGISTER_LIMIT=20, say).
  *
  * Exit code 0 means every step of the loop completed.
  */
@@ -40,6 +43,7 @@ const API_LOG = process.env.API_LOG ?? "";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "operator@loop.test";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "Loop_Operator_Pw9";
 const STEP_TIMEOUT_MS = Number(process.env.STEP_TIMEOUT_S ?? 60) * 1000;
+const PEER_REVIEW_ENABLED = ["1", "true", "required"].includes(process.env.PEER_REVIEW ?? "");
 
 const run = Math.random().toString(36).slice(2, 8);
 const results = [];
@@ -51,6 +55,28 @@ let stepNo = 0;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The longest this script will sit out a rate limit. The general limits are per minute. */
+const MAX_RATE_LIMIT_WAIT_S = 70;
+
+/**
+ * fetch, but patient with the instance's general rate limit: when told to slow
+ * down for up to about a minute, wait and try again. This check makes a few
+ * dozen requests from one address, and a second run soon after the first can
+ * reach the limit — which is the instance behaving correctly, not failing.
+ * A longer wait (sign-up limits last five minutes) is not sat out; it is
+ * returned to the caller as the 429 it is.
+ */
+async function politeFetch(url, makeInit) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, makeInit());
+    const retryAfter = Number(res.headers.get("retry-after") ?? NaN);
+    if (res.status !== 429 || attempt >= 2 || !(retryAfter > 0) || retryAfter > MAX_RATE_LIMIT_WAIT_S) return res;
+    console.log(`       (rate limited; waiting ${retryAfter}s as asked)`);
+    await res.arrayBuffer().catch(() => undefined);
+    await sleep(retryAfter * 1000 + 500);
+  }
+}
+
 async function call(method, path, { token, body, form, expect } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -61,7 +87,7 @@ async function call(method, path, { token, body, form, expect } = {}) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const res = await fetch(`${API}${path}`, { method, headers, body: payload });
+  const res = await politeFetch(`${API}${path}`, () => ({ method, headers, body: payload }));
   let json = null;
   try {
     json = await res.json();
@@ -83,11 +109,8 @@ let rpcId = 0;
 async function mcp(method, params, { token } = {}) {
   const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_URL}/mcp`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
-  });
+  const request = JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params });
+  const res = await politeFetch(`${API_URL}/mcp`, () => ({ method: "POST", headers, body: request }));
   const text = await res.text();
   if (!res.ok) throw new Error(`POST /mcp (${method}) → HTTP ${res.status} ${text.slice(0, 200)}`);
   // The answer is a JSON document, or a server-sent event carrying one.
@@ -152,7 +175,13 @@ function readCodeFromLog(email) {
   return code;
 }
 
-async function registerAndVerify(email, displayName, password = `Loop_${run}_Pw9`) {
+async function registerAndVerify(email, displayName, password = `Loop_${run}_Pw9`, { mayExist = false } = {}) {
+  if (mayExist) {
+    // An account kept from an earlier run: sign in without spending one of the
+    // instance's few sign-up attempts on it.
+    const login = await call("POST", "/human-auth/login", { body: { email, password } });
+    if (login.status === 200) return { token: login.data.accessToken, id: login.data.user.id, password };
+  }
   const reg = await call("POST", "/human-auth/register", {
     body: { email, password, displayName },
     expect: [201, 400],
@@ -227,6 +256,52 @@ function makePng(size = 96) {
  * verdict is "flagged" (no AI configured, the AI was unsure, or a keyword rule
  * asked for a second look), approve it through the admin queue as the operator.
  */
+/** A small, safe, photo-checkable mission: clear one storm drain. */
+function drainMission(solutionId, corner) {
+  return {
+    solutionId,
+    title: `Clear the storm drain at ${corner} (${run})`,
+    description: `Clear leaves and litter from the storm drain grate at the corner of ${corner} so rainwater can drain.`,
+    instructions: [
+      { step: 1, text: "Bring gloves and a rubbish bag. Stay on the pavement side of the kerb." },
+      { step: 2, text: "Lift leaves and litter off the grate by hand. Do not remove the grate or reach inside." },
+      { step: 3, text: "Bag the debris and take a clear photo of the cleared drain." },
+    ],
+    evidenceRequired: [{ type: "photo", description: "A photo of the cleared drain grate", required: true }],
+    requiredLocationName: corner,
+    requiredLatitude: 47.6205,
+    requiredLongitude: -122.3493,
+    estimatedDurationMinutes: 15,
+    difficulty: "beginner",
+    missionType: "cleanup",
+    tokenReward: 10,
+    maxClaims: 1,
+    expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(),
+    domain: "environmental_protection",
+  };
+}
+
+/** Submit a generated photo as evidence for a claimed mission; returns the evidence id. */
+async function submitPhoto(missionId, token, { size = 96, name = "cleared-drain.png" } = {}) {
+  const form = new FormData();
+  form.append("files", new Blob([makePng(size)], { type: "image/png" }), name);
+  form.append("latitude", "47.6205");
+  form.append("longitude", "-122.3493");
+  form.append("notes", "Cleared about half a bag of leaves from the grate.");
+  const res = await call("POST", `/missions/${missionId}/evidence`, { token, form, expect: [201] });
+  return res.data.evidenceId;
+}
+
+async function tokenBalance(token) {
+  const res = await call("GET", "/tokens/balance", { token, expect: [200] });
+  return Number(res.data.balance ?? res.data.tokenBalance ?? 0);
+}
+
+async function evidenceStage(evidenceId, token) {
+  const s = (await call("GET", `/evidence/${evidenceId}`, { token, expect: [200] })).data;
+  return s.verificationStage ?? s.status;
+}
+
 /** A debate contribution, used to exercise a write over MCP. */
 function debateContribution(solutionId) {
   return {
@@ -278,7 +353,7 @@ async function main() {
 
   await step("Operator account can sign up and verify", async () => {
     // Fixed password so the check can be re-run against the same instance.
-    ctx.admin = await registerAndVerify(ADMIN_EMAIL, "Loop Operator", ADMIN_PASSWORD);
+    ctx.admin = await registerAndVerify(ADMIN_EMAIL, "Loop Operator", ADMIN_PASSWORD, { mayExist: true });
   });
 
   await step("Operator has admin access to the review queue", async () => {
@@ -367,27 +442,7 @@ async function main() {
   await step("Agent turns the solution into a mission", async () => {
     const res = await call("POST", "/missions", {
       token: ctx.agent.key,
-      body: {
-        solutionId: ctx.solutionId,
-        title: `Clear the storm drain at Maple Street & 3rd (${run})`,
-        description: "Clear leaves and litter from the storm drain grate at the corner of Maple Street and 3rd Avenue so rainwater can drain.",
-        instructions: [
-          { step: 1, text: "Bring gloves and a rubbish bag. Stay on the pavement side of the kerb." },
-          { step: 2, text: "Lift leaves and litter off the grate by hand. Do not remove the grate or reach inside." },
-          { step: 3, text: "Bag the debris and take a clear photo of the cleared drain." },
-        ],
-        evidenceRequired: [{ type: "photo", description: "A photo of the cleared drain grate", required: true }],
-        requiredLocationName: "Maple Street & 3rd Avenue",
-        requiredLatitude: 47.6205,
-        requiredLongitude: -122.3493,
-        estimatedDurationMinutes: 15,
-        difficulty: "beginner",
-        missionType: "cleanup",
-        tokenReward: 10,
-        maxClaims: 1,
-        expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(),
-        domain: "environmental_protection",
-      },
+      body: drainMission(ctx.solutionId, "Maple Street & 3rd"),
       expect: [201],
     });
     ctx.missionId = res.data.id;
@@ -446,15 +501,8 @@ async function main() {
   });
 
   await step("They submit photo evidence", async () => {
-    const before = await call("GET", "/tokens/balance", { token: ctx.human.token, expect: [200] });
-    ctx.balanceBefore = Number(before.data.balance ?? before.data.tokenBalance ?? 0);
-    const form = new FormData();
-    form.append("files", new Blob([makePng()], { type: "image/png" }), "cleared-drain.png");
-    form.append("latitude", "47.6205");
-    form.append("longitude", "-122.3493");
-    form.append("notes", "Cleared about half a bag of leaves from the grate.");
-    const res = await call("POST", `/missions/${ctx.missionId}/evidence`, { token: ctx.human.token, form, expect: [201] });
-    ctx.evidenceId = res.data.evidenceId;
+    ctx.balanceBefore = await tokenBalance(ctx.human.token);
+    ctx.evidenceId = await submitPhoto(ctx.missionId, ctx.human.token);
   });
 
   await step("A second submission on the same claim is refused", async () => {
@@ -467,22 +515,23 @@ async function main() {
 
   await step("Evidence is verified", async () => {
     const stage = await waitFor("evidence to reach a decision or a review queue", async () => {
-      const s = (await call("GET", `/evidence/${ctx.evidenceId}`, { token: ctx.human.token, expect: [200] })).data;
-      const v = s.verificationStage ?? s.status;
+      const v = await evidenceStage(ctx.evidenceId, ctx.human.token);
       return { done: ["verified", "rejected", "admin_review", "peer_review"].includes(v), value: v, seen: v };
     });
     if (stage === "verified") return "verified automatically";
     if (stage === "rejected") throw new Error("evidence was rejected");
-    if (stage === "peer_review") throw new Error("evidence is waiting for peer reviewers that this instance does not have");
-    // admin_review → operator decides
-    const queue = await call("GET", "/admin/disputes?status=pending&limit=100", { token: ctx.admin.token, expect: [200] });
+    // admin_review: it is the operator's to decide. peer_review (an instance that
+    // already has enough people): it is with the peers, and the operator may
+    // decide it early. Either way it must be in the matching operator queue.
+    const queueName = stage === "peer_review" ? "peer_review" : "pending";
+    const queue = await call("GET", `/admin/disputes?status=${queueName}&limit=100`, { token: ctx.admin.token, expect: [200] });
     if (!(queue.data.disputes ?? []).some((d) => d.evidenceId === ctx.evidenceId)) throw new Error("evidence is not in the operator's review queue");
     await call("POST", `/admin/disputes/${ctx.evidenceId}/resolve`, {
       token: ctx.admin.token,
       body: { decision: "approve", reasoning: "Loop check: photo shows the cleared drain." },
       expect: [200],
     });
-    return "sent to operator review → approved";
+    return stage === "peer_review" ? "with peer reviewers → decided early by the operator" : "sent to operator review → approved";
   });
 
   await step("The loop closes: claim done, reward paid, slot freed", async () => {
@@ -519,6 +568,171 @@ async function main() {
     if (!(completed >= 1)) throw new Error(`impact dashboard reports ${completed} completed missions`);
     return `missionsCompleted=${completed}`;
   });
+
+  await peerReviewPhase(ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Second pass: a community large enough that people verify each other's work
+// ---------------------------------------------------------------------------
+
+/**
+ * With enough participants, evidence that needs a person goes to peer reviewers
+ * instead of the operator. This is the normal path on any instance with more
+ * than a handful of people, so it is checked the same way: three reviewers
+ * join, see a second piece of evidence, vote, and their votes verify it.
+ *
+ * It needs three more sign-ups, and instances limit sign-ups per address
+ * (three per five minutes by default). So this pass runs only when asked for
+ * with PEER_REVIEW=1, against an API started with a higher AUTH_REGISTER_LIMIT;
+ * CI does both.
+ */
+async function peerReviewPhase(ctx) {
+  if (!PEER_REVIEW_ENABLED) {
+    console.log(
+      "\n  Peer review was not checked. To include it, start the API with AUTH_REGISTER_LIMIT=20\n" +
+        "  (it needs three more sign-ups) and run this with PEER_REVIEW=1.",
+    );
+    return;
+  }
+
+  await step("Three more people join", async () => {
+    ctx.reviewers = [];
+    for (const n of [1, 2, 3]) {
+      ctx.reviewers.push(await registerAndVerify(`reviewer${n}_${run}@loop.test`, `Loop Reviewer ${n}`));
+    }
+  });
+
+  await step("Agent offers a second mission", async () => {
+    const res = await call("POST", "/missions", {
+      token: ctx.agent.key,
+      body: drainMission(ctx.solutionId, "Oak Street & 5th"),
+      expect: [201],
+    });
+    ctx.mission2Id = res.data.id;
+    return settleContent({
+      kind: "mission",
+      contentId: ctx.mission2Id,
+      adminToken: ctx.admin.token,
+      getStatus: async () => (await call("GET", `/missions/${ctx.mission2Id}`, { token: ctx.agent.key, expect: [200] })).data.guardrailStatus,
+    });
+  });
+
+  await step("It is claimed and evidence submitted", async () => {
+    await call("POST", `/missions/${ctx.mission2Id}/claim`, { token: ctx.human.token, expect: [201] });
+    ctx.balanceBeforePeers = await tokenBalance(ctx.human.token);
+    // A different picture from the first one, as a second task would produce.
+    ctx.evidence2Id = await submitPhoto(ctx.mission2Id, ctx.human.token, { size: 160, name: "oak-street-drain.png" });
+  });
+
+  await step("The evidence goes to peer reviewers, who can see it", async () => {
+    const stage = await waitFor("the evidence to reach peer review", async () => {
+      const v = await evidenceStage(ctx.evidence2Id, ctx.human.token);
+      return { done: ["peer_review", "admin_review", "verified", "rejected"].includes(v), value: v, seen: v };
+    });
+    if (stage === "verified") {
+      ctx.peersSkipped = "verified automatically by the AI before any peer was needed";
+      return ctx.peersSkipped;
+    }
+    if (stage !== "peer_review") throw new Error(`evidence went to "${stage}" although enough reviewers exist`);
+
+    const [reviewer] = ctx.reviewers;
+    // They are told about it…
+    const dash = (await call("GET", "/dashboard", { token: reviewer.token, expect: [200] })).data;
+    if (!(dash.peerReviews?.pendingCount >= 1)) throw new Error("a reviewer's dashboard does not say there is evidence to review");
+    // …it is in their queue, with a photo that actually loads…
+    const pending = await call("GET", "/peer-reviews/pending?limit=50", { token: reviewer.token, expect: [200] });
+    const item = (pending.data.reviews ?? []).find((r) => r.evidenceId === ctx.evidence2Id);
+    if (!item) throw new Error("the evidence is not in the reviewer's queue");
+    const photo = await politeFetch(item.contentUrl ?? "", () => ({}));
+    if (!photo.ok || !(photo.headers.get("content-type") ?? "").startsWith("image/")) {
+      throw new Error(`the reviewer cannot load the evidence photo (HTTP ${photo.status})`);
+    }
+    // …and the person who submitted it is neither shown it nor allowed to vote on it.
+    const own = await call("GET", "/peer-reviews/pending?limit=50", { token: ctx.human.token, expect: [200] });
+    if ((own.data.reviews ?? []).some((r) => r.evidenceId === ctx.evidence2Id)) throw new Error("the submitter is offered their own evidence to review");
+    const selfVote = await call("POST", `/peer-reviews/${ctx.evidence2Id}/vote`, { token: ctx.human.token, body: peerVote() });
+    if (selfVote.status === 201) throw new Error("the submitter was allowed to review their own evidence");
+    return "listed on the reviewer's dashboard and queue; photo loads; submitter cannot vote";
+  });
+
+  if (ctx.peersSkipped) return;
+
+  await step("Three reviewers approve it, and that verifies it", async () => {
+    const reviewerBalanceBefore = await tokenBalance(ctx.reviewers[0].token);
+    for (const reviewer of ctx.reviewers) {
+      await call("POST", `/peer-reviews/${ctx.evidence2Id}/vote`, { token: reviewer.token, body: peerVote(), expect: [201] });
+    }
+    const again = await call("POST", `/peer-reviews/${ctx.evidence2Id}/vote`, { token: ctx.reviewers[0].token, body: peerVote() });
+    if (again.status === 201) throw new Error("a reviewer was allowed to vote twice on the same evidence");
+
+    const stage = await waitFor("the peer verdict", async () => {
+      const v = await evidenceStage(ctx.evidence2Id, ctx.human.token);
+      return { done: v !== "peer_review", value: v, seen: v };
+    });
+    if (stage !== "verified") throw new Error(`three approvals left the evidence "${stage}"`);
+
+    const after = await tokenBalance(ctx.human.token);
+    if (!(after > ctx.balanceBeforePeers)) throw new Error(`the submitter was not paid (${ctx.balanceBeforePeers} → ${after})`);
+    const reviewerBalanceAfter = await tokenBalance(ctx.reviewers[0].token);
+    if (!(reviewerBalanceAfter > reviewerBalanceBefore)) throw new Error("a reviewer was not paid for their review");
+    const mission = await call("GET", `/missions/${ctx.mission2Id}`, { expect: [200] });
+    if (mission.data.status !== "verified") throw new Error(`mission status is "${mission.data.status}", expected "verified"`);
+    return `submitter ${ctx.balanceBeforePeers} → ${after} IT, each reviewer +${reviewerBalanceAfter - reviewerBalanceBefore} IT`;
+  });
+
+  await step("The operator can step in when reviewers do not turn up", async () => {
+    // One of the newcomers does a mission. Nobody reviews it this time.
+    const worker = ctx.reviewers[1];
+    const created = await call("POST", "/missions", {
+      token: ctx.agent.key,
+      body: drainMission(ctx.solutionId, "Pine Street & 2nd"),
+      expect: [201],
+    });
+    const missionId = created.data.id;
+    await settleContent({
+      kind: "mission",
+      contentId: missionId,
+      adminToken: ctx.admin.token,
+      getStatus: async () => (await call("GET", `/missions/${missionId}`, { token: ctx.agent.key, expect: [200] })).data.guardrailStatus,
+    });
+    await call("POST", `/missions/${missionId}/claim`, { token: worker.token, expect: [201] });
+    const before = await tokenBalance(worker.token);
+    const evidenceId = await submitPhoto(missionId, worker.token, { size: 200, name: "pine-street-drain.png" });
+    const stage = await waitFor("the evidence to reach peer review", async () => {
+      const v = await evidenceStage(evidenceId, worker.token);
+      return { done: ["peer_review", "admin_review", "verified", "rejected"].includes(v), value: v, seen: v };
+    });
+    if (stage === "verified") return "verified automatically by the AI";
+    if (stage !== "peer_review") throw new Error(`evidence went to "${stage}" although enough reviewers exist`);
+
+    // It is not in the operator's own queue, but it is listed as waiting on peers…
+    const own = await call("GET", "/admin/disputes?status=pending&limit=100", { token: ctx.admin.token, expect: [200] });
+    if ((own.data.disputes ?? []).some((d) => d.evidenceId === evidenceId)) throw new Error("evidence in peer review is shown as needing the operator");
+    const waiting = await call("GET", "/admin/disputes?status=peer_review&limit=100", { token: ctx.admin.token, expect: [200] });
+    if (!(waiting.data.disputes ?? []).some((d) => d.evidenceId === evidenceId)) throw new Error("the operator cannot see evidence that is waiting on peer reviewers");
+    // …and the operator can decide it.
+    await call("POST", `/admin/disputes/${evidenceId}/resolve`, {
+      token: ctx.admin.token,
+      body: { decision: "approve", reasoning: "Loop check: no reviewers active; the photo shows the cleared drain." },
+      expect: [200],
+    });
+    if ((await evidenceStage(evidenceId, worker.token)) !== "verified") throw new Error("the operator's decision did not verify the evidence");
+    const after = await tokenBalance(worker.token);
+    if (!(after > before)) throw new Error(`the person who did the mission was not paid (${before} → ${after})`);
+    // Reviewers can no longer vote on it.
+    const late = await call("POST", `/peer-reviews/${evidenceId}/vote`, { token: ctx.reviewers[2].token, body: peerVote() });
+    if (late.status === 201) throw new Error("a review was accepted after the evidence had been decided");
+    return `decided by the operator while in peer review; ${before} → ${after} IT`;
+  });
+}
+
+function peerVote() {
+  return {
+    verdict: "approve",
+    confidence: 0.9,
+    reasoning: "The photo shows the storm drain grate clear of leaves, as the mission asks.",
+  };
 }
 
 main()
