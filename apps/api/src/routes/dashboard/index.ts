@@ -12,6 +12,7 @@ import { Hono } from "hono";
 
 import type { AppEnv } from "../../app.js";
 import { getDb } from "../../lib/container.js";
+import { getReviewSummary } from "../../lib/review-summary.js";
 import { getTokenTotals } from "../../lib/token-totals.js";
 import { humanAuth } from "../../middleware/humanAuth";
 import { logger } from "../../middleware/logger.js";
@@ -119,6 +120,13 @@ app.get("/", humanAuth(), async (c) => {
       .orderBy(desc(tokenTransactions.createdAt))
       .limit(10);
 
+    // Their evidence, and evidence from others waiting for their review. The
+    // rest of the dashboard is still worth showing if this cannot be read.
+    const reviewSummary = await getReviewSummary(db, human.id).catch((err: unknown) => {
+      logger.warn({ error: err instanceof Error ? err.message : "Unknown" }, "Dashboard review summary unavailable");
+      return null;
+    });
+
     return c.json({
       ok: true,
       data: {
@@ -156,6 +164,7 @@ app.get("/", humanAuth(), async (c) => {
         agents: {
           count: agentCountResult[0]?.count ?? 0,
         },
+        ...(reviewSummary ?? {}),
         recentActivity: recentActivity.map((tx) => ({
           id: tx.id,
           type: tx.amount > 0 ? ("token_earned" as const) : ("token_spent" as const),

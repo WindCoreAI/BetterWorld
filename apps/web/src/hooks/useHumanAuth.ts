@@ -19,6 +19,9 @@ interface UseHumanAuthReturn {
   logout: () => Promise<void>;
 }
 
+/** Answers that mean the stored session is no longer valid. Anything else is a passing failure. */
+const SESSION_ENDED_CODES = new Set(["UNAUTHORIZED", "TOKEN_EXPIRED", "FORBIDDEN", "USER_NOT_FOUND"]);
+
 export function useHumanAuth(): UseHumanAuthReturn {
   const [user, setUser] = useState<HumanUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,7 +38,10 @@ export function useHumanAuth(): UseHumanAuthReturn {
       if (res.ok && res.data) {
         setUser(res.data.user);
       } else {
-        clearHumanTokens();
+        // Only "you are not signed in" ends the session. This used to discard the
+        // tokens on any failure, so a rate limit, a server error or a moment
+        // offline signed the person out and sent them back to the login page.
+        if (SESSION_ENDED_CODES.has(res.error?.code ?? "")) clearHumanTokens();
         setUser(null);
       }
     } catch {

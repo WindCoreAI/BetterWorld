@@ -156,6 +156,10 @@ jobs:
       NODE_ENV: test
       EMBEDDED_WORKERS: "true"
       ADMIN_EMAILS: operator@loop.test
+      # The check also covers verification by peer reviewers, which needs three
+      # more sign-ups than the default per-address limit allows.
+      AUTH_REGISTER_LIMIT: "20"
+      PEER_REVIEW: "1"
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4
@@ -232,6 +236,10 @@ jobs:
       JWT_SECRET: ci-test-jwt-secret-minimum-32-characters
       EMBEDDED_WORKERS: "true"
       ADMIN_EMAILS: operator@loop.test
+      # The check also covers verification by peer reviewers, which needs three
+      # more sign-ups than the default per-address limit allows.
+      AUTH_REGISTER_LIMIT: "20"
+      PEER_REVIEW: "1"
       CORS_ORIGINS: https://app.example.org
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -252,6 +260,7 @@ jobs:
         run: |
           docker run -d --name api --network host \
             -e DATABASE_URL -e REDIS_URL -e JWT_SECRET -e EMBEDDED_WORKERS -e ADMIN_EMAILS -e CORS_ORIGINS \
+            -e AUTH_REGISTER_LIMIT \
             betterworld-api:ci
           for i in $(seq 1 60); do
             if curl -sf http://localhost:4000/api/v1/health > /dev/null; then

@@ -11,6 +11,14 @@ import { startWsServer } from "./ws/server.js";
 // Load and validate environment variables (fails fast on missing/invalid vars)
 const config = loadConfig();
 
+function isLocalAddress(url: string): boolean {
+  try {
+    return ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 const port = config.API_PORT;
 const databaseUrl = config.DATABASE_URL;
 const redisUrl = config.REDIS_URL;
@@ -98,6 +106,21 @@ if (!isAiConfigured()) {
   logger.warn(
     "ANTHROPIC_API_KEY is not set — running in operator-moderated mode: all submissions and evidence go to the human review queues",
   );
+}
+
+// Public addresses. The API hands out links built from these: evidence photos
+// (API_URL) and pages for people to open (WEB_URL). Left at their localhost
+// defaults in a deployment, every such link points at the reader's own machine
+// and nothing says why the photos are broken.
+if (config.NODE_ENV === "production") {
+  for (const [name, value] of [["API_URL", config.API_URL], ["WEB_URL", config.WEB_URL]] as const) {
+    if (isLocalAddress(value)) {
+      logger.warn(
+        { [name]: value },
+        `${name} points at this machine. Set it to the public address, or links the API hands out will not work for anyone else`,
+      );
+    }
+  }
 }
 
 // Evidence storage: say where files go, and say loudly if they cannot be written.

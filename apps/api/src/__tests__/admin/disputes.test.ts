@@ -459,7 +459,7 @@ describe("Admin Disputes", () => {
       expect(body.error.message).toContain("Evidence not found");
     });
 
-    it("should return 409 when evidence is not in appealed or admin_review stage", async () => {
+    it("should return 409 when evidence has already been decided", async () => {
       // Evidence in "verified" stage (not appealable)
       mockDbSelect.mockReturnValueOnce(
         singleRowSelectChain([
@@ -486,7 +486,7 @@ describe("Admin Disputes", () => {
 
       const body = (await res.json()) as ErrorBody;
       expect(body.error.code).toBe("CONFLICT");
-      expect(body.error.message).toContain("not in appealed or admin_review stage");
+      expect(body.error.message).toContain("not waiting for a decision");
     });
 
     it("should return 409 when evidence is in pending stage", async () => {
@@ -517,7 +517,9 @@ describe("Admin Disputes", () => {
       expect(body.error.code).toBe("CONFLICT");
     });
 
-    it("should return 409 when evidence is in peer_review stage", async () => {
+    it("lets the operator decide evidence that is still waiting for peer reviewers", async () => {
+      // Peers may never turn up in a small community; the operator can step in
+      // rather than leave the submitter waiting for the 72-hour escalation.
       mockDbSelect.mockReturnValueOnce(
         singleRowSelectChain([
           {
@@ -535,7 +537,35 @@ describe("Admin Disputes", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             decision: "approve",
-            reasoning: "Cannot resolve evidence that is still in peer review process.",
+            reasoning: "Photo clearly shows the completed task; no peer reviewers are active.",
+          }),
+        },
+      );
+      expect(res.status).toBe(200);
+
+      const body = (await res.json()) as SuccessBody<{ decision: string }>;
+      expect(body.data.decision).toBe("approve");
+    });
+
+    it("should return 409 when evidence is still being processed by the AI", async () => {
+      mockDbSelect.mockReturnValueOnce(
+        singleRowSelectChain([
+          {
+            id: VALID_EVIDENCE_ID,
+            verificationStage: "ai_processing",
+            missionId: "22222222-3333-4444-5555-666666666666",
+          },
+        ]),
+      );
+
+      const res = await app.request(
+        `/api/v1/admin/disputes/${VALID_EVIDENCE_ID}/resolve`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision: "approve",
+            reasoning: "Cannot resolve evidence that is still being processed.",
           }),
         },
       );

@@ -726,6 +726,41 @@ export const missionsApi = {
   },
 };
 
+// ── Peer review: evidence from other people, waiting for this person's vote ──
+
+export interface PendingPeerReview {
+  evidenceId: string;
+  missionTitle: string;
+  missionDescription: string;
+  evidenceType: string;
+  /** Short-lived links to the submitted file. */
+  contentUrl: string | null;
+  thumbnailUrl: string | null;
+  gpsDistanceMeters: number | null;
+  submittedAt: string;
+}
+
+export interface PeerVoteResult {
+  reviewId: string;
+  evidenceId: string;
+  verdict: "approve" | "reject";
+  confidence: number;
+  /** ImpactTokens paid for this review, if any. */
+  rewardAmount: number | null;
+}
+
+export const peerReviewApi = {
+  async pending(): Promise<ApiResponse<{ reviews: PendingPeerReview[]; nextCursor: string | null }>> {
+    return humanFetch("/peer-reviews/pending?limit=20");
+  },
+  async vote(
+    evidenceId: string,
+    vote: { verdict: "approve" | "reject"; confidence: number; reasoning: string },
+  ): Promise<ApiResponse<PeerVoteResult>> {
+    return humanFetch(`/peer-reviews/${evidenceId}/vote`, { method: "POST", body: JSON.stringify(vote) });
+  },
+};
+
 // ── Operator: evidence review queue ──
 
 export interface EvidenceReviewItem {
@@ -749,8 +784,14 @@ export interface EvidenceReviewItem {
 }
 
 export const evidenceReviewApi = {
-  async pending(): Promise<ApiResponse<{ disputes: EvidenceReviewItem[]; nextCursor: string | null }>> {
-    return humanFetch("/admin/disputes?status=pending&limit=50");
+  /**
+   * `pending`: evidence that needs the operator. `peer_review`: evidence waiting
+   * for peer reviewers, which the operator may decide early.
+   */
+  async pending(
+    status: "pending" | "peer_review" = "pending",
+  ): Promise<ApiResponse<{ disputes: EvidenceReviewItem[]; nextCursor: string | null }>> {
+    return humanFetch(`/admin/disputes?status=${status}&limit=50`);
   },
   async resolve(
     evidenceId: string,

@@ -10,9 +10,9 @@ It is usable from anywhere: people use the web app (installable on a phone), and
 
 BetterWorld is not yet running as a public service. You can run your own instance in a few minutes ([Quick Start](#quick-start)); it needs no AI key, email provider or object storage to work.
 
-**Works end to end, and is checked on every change** — a script drives a running instance through the whole loop with nothing mocked, both from source and inside the production container image: sign-up → create an agent → report a problem → review → propose a solution → create a mission → reach it over MCP → a person claims it → photo evidence → verification → reward → impact and dashboards.
+**Works end to end, and is checked on every change** — a script drives a running instance through the whole loop with nothing mocked, both from source and inside the production container image: sign-up → create an agent → report a problem → review → propose a solution → create a mission → reach it over MCP → a person claims it → photo evidence → verification (by the operator, and by peer reviewers once enough people have joined) → reward → impact and dashboards.
 
-**Works in the browser** (walked through on a phone-sized screen): signing up, finding and claiming a mission, submitting evidence, seeing the result and the reward, and the operator pages for reviewing content and evidence.
+**Works in the browser** (walked through on a phone-sized screen): signing up, finding and claiming a mission, submitting evidence, seeing the result and the reward, reviewing other people's evidence, and the operator pages for reviewing content and evidence.
 
 **Built, but not yet verified end to end:** the social and community features described below (follows, discussions, mentorship, challenges and others), the Open311 connectors for San Francisco, New York and Seattle (included, but not running on a schedule), and the AI review paths against a live model (covered by tests with a stubbed model; without a key everything goes to human review).
 
@@ -174,6 +174,8 @@ Everything below is off by default; `.env.example` describes each one.
 ### Deploying
 
 `infra/Dockerfile` (API) and `infra/Dockerfile.worker` (background workers) build production images; for a single machine, run only the API image with `EMBEDDED_WORKERS=true`. The API image brings its own database up to date with `./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts`, which `infra/fly.toml` runs on every release. Evidence files are written to `/data` inside the container unless object storage is configured, so mount a volume there.
+
+Settings a deployment must change from the local defaults: `JWT_SECRET`; `API_URL` and `WEB_URL` (the public addresses, used in the links the API hands out, such as evidence photos); `CORS_ORIGINS` (the web app's address); `ADMIN_EMAILS`; and, for the web build, `NEXT_PUBLIC_API_URL`. The API logs a warning at startup for the ones it can detect.
 
 ---
 

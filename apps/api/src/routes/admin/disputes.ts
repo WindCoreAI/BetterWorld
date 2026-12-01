@@ -34,8 +34,20 @@ const disputeRoutes = new Hono<AppEnv>();
 const listQuerySchema = z.object({
   cursor: z.guid("Invalid UUID").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(["pending", "resolved"]).default("pending"),
+  // pending:     needs the operator (appealed, or sent to operator review)
+  // peer_review: waiting for peer reviewers; the operator may step in early
+  // resolved:    decided
+  status: z.enum(["pending", "peer_review", "resolved"]).default("pending"),
 });
+
+/** Stages at which the operator may decide. Peer review included: see the resolve route. */
+const OPERATOR_DECIDABLE_STAGES = ["appealed", "admin_review", "peer_review"] as const;
+
+const STAGES_BY_STATUS = {
+  pending: ["appealed", "admin_review"],
+  peer_review: ["peer_review"],
+  resolved: ["verified", "rejected"],
+} as const;
 
 disputeRoutes.get("/", humanAuth(), requireAdmin(), async (c) => {
   const db = getDb();
@@ -49,9 +61,7 @@ disputeRoutes.get("/", humanAuth(), requireAdmin(), async (c) => {
 
   const { limit, cursor, status } = parsed.data;
 
-  const stageFilter = status === "pending"
-    ? inArray(evidence.verificationStage, ["appealed", "admin_review"])
-    : inArray(evidence.verificationStage, ["verified", "rejected"]);
+  const stageFilter = inArray(evidence.verificationStage, [...STAGES_BY_STATUS[status]]);
 
   const conditions = [stageFilter];
 
@@ -211,8 +221,12 @@ disputeRoutes.post("/:evidenceId/resolve", humanAuth(), requireAdmin(), async (c
     throw new AppError("NOT_FOUND", "Evidence not found");
   }
 
-  if (row.verificationStage !== "appealed" && row.verificationStage !== "admin_review") {
-    throw new AppError("CONFLICT", "Evidence is not in appealed or admin_review stage");
+  // Peer review needs several independent people to turn up. In a small or
+  // quiet community they may not, and the submitter would wait three days for
+  // the automatic escalation, so the operator may decide while it is still
+  // with the peers. The decision is recorded with the stage it was taken at.
+  if (!(OPERATOR_DECIDABLE_STAGES as readonly string[]).includes(row.verificationStage)) {
+    throw new AppError("CONFLICT", "Evidence is not waiting for a decision (it is still being processed or already decided)");
   }
 
   // The operator's decision is final: approve at full confidence (full reward),

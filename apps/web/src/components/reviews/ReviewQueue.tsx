@@ -20,23 +20,30 @@ interface ReviewQueueProps {
 export function ReviewQueue({ reviews, onVote }: ReviewQueueProps) {
   if (reviews.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-500">
-        <p className="text-lg">No pending reviews</p>
-        <p className="text-sm mt-1">Check back later for new evidence to review.</p>
+      <div className="text-center py-12 text-charcoal-light">
+        <p className="text-lg">Nothing is waiting for your review</p>
+        <p className="text-sm mt-1">New evidence appears here when other people submit it.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Pending Reviews</h2>
-        <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded-full text-sm font-medium">
-          {reviews.length}
-        </span>
-      </div>
+      <p className="text-sm text-charcoal-light">
+        {reviews.length} {reviews.length === 1 ? "submission is" : "submissions are"} waiting for your review.
+      </p>
       {reviews.map((review) => (
-        <ReviewCard key={review.evidenceId} {...review} onVote={onVote} />
+        <ReviewCard
+          key={review.evidenceId}
+          evidenceId={review.evidenceId}
+          missionTitle={review.missionTitle}
+          missionDescription={review.missionDescription}
+          evidenceType={review.evidenceType}
+          contentUrl={review.contentUrl}
+          thumbnailUrl={review.thumbnailUrl}
+          gpsDistanceMeters={review.gpsDistanceMeters}
+          onVote={onVote}
+        />
       ))}
     </div>
   );
