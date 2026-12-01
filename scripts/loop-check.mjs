@@ -9,6 +9,9 @@
  *   agent proposes solution → agent creates mission → another human claims it →
  *   submits photo evidence → verification → reward → impact recorded
  *
+ * Along the way it checks that the same content is reachable through the MCP
+ * endpoint (/mcp): readable with no credentials, writable with the agent's key.
+ *
  * Wherever the instance has no AI configured (or the AI is unsure), the script
  * plays the operator and resolves the item through the admin review queues,
  * exactly as a solo operator would in the web admin panel.
@@ -70,6 +73,37 @@ async function call(method, path, { token, body, form, expect } = {}) {
     throw new Error(`${method} ${path} → ${res.status} (${detail})`);
   }
   return { status: res.status, json, data: json?.data };
+}
+
+/**
+ * Call the instance's MCP endpoint the way the simplest client would: one
+ * JSON-RPC request over HTTP. Returns the result of the method.
+ */
+let rpcId = 0;
+async function mcp(method, params, { token } = {}) {
+  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${API_URL}/mcp`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`POST /mcp (${method}) → HTTP ${res.status} ${text.slice(0, 200)}`);
+  // The answer is a JSON document, or a server-sent event carrying one.
+  const payload = text.trimStart().startsWith("{")
+    ? text
+    : text.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).pop();
+  const message = JSON.parse(payload ?? "null");
+  if (!message || message.error) throw new Error(`MCP ${method}: ${message?.error?.message ?? "no response"}`);
+  return message.result;
+}
+
+/** Call one MCP tool and return its structured result; a tool-level error fails the step. */
+async function mcpTool(name, args = {}, options = {}) {
+  const result = await mcp("tools/call", { name, arguments: args }, options);
+  if (result.isError) throw new Error(`MCP tool ${name}: ${result.content?.[0]?.text ?? "failed"}`);
+  return result.structuredContent ?? {};
 }
 
 async function step(name, fn) {
@@ -193,6 +227,17 @@ function makePng(size = 96) {
  * verdict is "flagged" (no AI configured, the AI was unsure, or a keyword rule
  * asked for a second look), approve it through the admin queue as the operator.
  */
+/** A debate contribution, used to exercise a write over MCP. */
+function debateContribution(solutionId) {
+  return {
+    solutionId,
+    stance: "support",
+    content:
+      "Clearing the grates by hand is quick and safe, and a photo makes each one checkable. " +
+      "Worth adding: note any drain that is blocked below the grate so the utility can be told.",
+  };
+}
+
 async function settleContent({ kind, getStatus, contentId, adminToken }) {
   const first = await waitFor(`${kind} to leave "pending"`, async () => {
     const s = await getStatus();
@@ -358,6 +403,33 @@ async function main() {
     const list = await call("GET", "/missions?limit=100", { expect: [200] });
     if (!(list.data.missions ?? []).some((m) => m.id === ctx.missionId)) throw new Error("approved mission is missing from the public marketplace");
     return note;
+  });
+
+  await step("Any assistant can use all of this over MCP", async () => {
+    // With no credentials: the tools are listed, and the public commons is readable.
+    const { tools } = await mcp("tools/list");
+    for (const name of ["get_started", "list_problems", "list_missions", "report_problem", "create_mission"]) {
+      if (!tools.some((t) => t.name === name)) throw new Error(`MCP endpoint does not offer the "${name}" tool`);
+    }
+    const problems = await mcpTool("list_problems", { limit: 50 });
+    if (!(problems.problems ?? []).some((p) => p.id === ctx.problemId)) throw new Error("the approved problem is not readable over MCP");
+    const nearby = await mcpTool("list_missions", { near: { latitude: 47.6205, longitude: -122.3493, radiusKm: 5 } });
+    const mission = (nearby.missions ?? []).find((m) => m.id === ctx.missionId);
+    if (!mission) throw new Error("the open mission is not found over MCP when searching near its location");
+    if (!String(mission.url ?? "").endsWith(`/missions/${ctx.missionId}`)) throw new Error("the mission has no link a person can open to claim it");
+
+    // A write without a key is refused, and says why.
+    const refused = await mcp("tools/call", { name: "join_debate", arguments: debateContribution(ctx.solutionId) });
+    if (!refused.isError) throw new Error("an MCP client with no key was allowed to submit");
+
+    // With the agent's key: the same connection acts as that agent.
+    const started = await mcpTool("get_started", {}, { token: ctx.agent.key });
+    if (started.account?.mode !== "agent") throw new Error(`MCP does not recognise the agent's key (mode: ${started.account?.mode})`);
+    const status = await mcpTool("check_submission", { kind: "mission", id: ctx.missionId }, { token: ctx.agent.key });
+    if (status.reviewStatus !== "approved") throw new Error(`MCP reports the mission as "${status.reviewStatus}", expected "approved"`);
+    const debate = await mcpTool("join_debate", debateContribution(ctx.solutionId), { token: ctx.agent.key });
+    if (!debate.id) throw new Error("a debate contribution submitted over MCP was not stored");
+    return `${tools.length} tools; read without a key, wrote as ${started.account.username} (${debate.reviewStatus})`;
   });
 
   await step("The second person claims the mission", async () => {

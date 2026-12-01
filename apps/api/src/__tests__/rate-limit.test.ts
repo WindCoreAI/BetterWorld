@@ -89,6 +89,7 @@ function createTestApp() {
 
 describe("rateLimit middleware", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
   });
 
@@ -191,7 +192,8 @@ describe("rateLimit middleware", () => {
     mockGetRedis.mockReturnValue(mockRedis as never);
     const app = createTestApp();
 
-    // Fly-Client-IP is trusted (set by Fly.io edge, not user-controllable)
+    // On Fly.io, Fly-Client-IP is set by the edge and cannot be supplied by the client
+    vi.stubEnv("FLY_APP_NAME", "betterworld-api");
     await app.request("/test", {
       headers: { "Fly-Client-IP": "192.168.1.100" },
     });
@@ -199,6 +201,30 @@ describe("rateLimit middleware", () => {
     const pipeline = mockRedis._pipeline;
     const keyArg = pipeline.zremrangebyscore.mock.calls[0]?.[0] as string;
     expect(keyArg).toBe("ratelimit:ip:192.168.1.100");
+  });
+
+  it("ignores Fly-Client-IP when not running on Fly.io, where any client could send it", async () => {
+    const mockRedis = createMockRedis(0);
+    mockGetRedis.mockReturnValue(mockRedis as never);
+    const app = createTestApp();
+
+    // Otherwise each request could name a fresh "client" and never be limited.
+    await app.request("/test", { headers: { "Fly-Client-IP": "203.0.113.7" } });
+
+    const keyArg = mockRedis._pipeline.zremrangebyscore.mock.calls[0]?.[0] as string;
+    expect(keyArg).toBe("ratelimit:ip:unknown");
+  });
+
+  it("falls back to the address the connection came from", async () => {
+    const mockRedis = createMockRedis(0);
+    mockGetRedis.mockReturnValue(mockRedis as never);
+    const app = createTestApp();
+
+    // What the Node server passes as env for a real connection.
+    await app.request("/test", {}, { incoming: { socket: { remoteAddress: "198.51.100.23" } } });
+
+    const keyArg = mockRedis._pipeline.zremrangebyscore.mock.calls[0]?.[0] as string;
+    expect(keyArg).toBe("ratelimit:ip:198.51.100.23");
   });
 
   it("ignores X-Forwarded-For from untrusted proxies", async () => {
@@ -214,5 +240,49 @@ describe("rateLimit middleware", () => {
     const pipeline = mockRedis._pipeline;
     const keyArg = pipeline.zremrangebyscore.mock.calls[0]?.[0] as string;
     expect(keyArg).toBe("ratelimit:ip:unknown");
+  });
+
+  describe("requests the server makes to itself (MCP tools calling REST routes)", () => {
+    const internalEnv = { internalCall: { clientIp: "198.51.100.9" } };
+
+    it("are not counted again by the global limiter", async () => {
+      const mockRedis = createMockRedis(0);
+      mockGetRedis.mockReturnValue(mockRedis as never);
+      const app = createTestApp();
+
+      const res = await app.request("/test", {}, internalEnv);
+
+      expect(res.status).toBe(200);
+      expect(mockRedis.pipeline).not.toHaveBeenCalled();
+    });
+
+    it("are still counted by a limiter a route adds for itself, against the outer client's IP", async () => {
+      const mockRedis = createMockRedis(0);
+      mockGetRedis.mockReturnValue(mockRedis as never);
+      const app = new Hono<AuthEnv>();
+      app.use("*", rateLimit()); // global
+      app.get("/strict", rateLimit(), (c) => c.json({ ok: true })); // the route's own
+      app.onError(errorHandler);
+
+      await app.request("/strict", {}, internalEnv);
+
+      expect(mockRedis.pipeline).toHaveBeenCalledTimes(1);
+      const keyArg = mockRedis._pipeline.zremrangebyscore.mock.calls[0]?.[0] as string;
+      expect(keyArg).toBe("ratelimit:ip:198.51.100.9");
+    });
+
+    it("cannot be claimed by a client: a header with that name changes nothing", async () => {
+      const mockRedis = createMockRedis(0);
+      mockGetRedis.mockReturnValue(mockRedis as never);
+      const app = createTestApp();
+
+      await app.request("/test", {
+        headers: { internalCall: '{"clientIp":"1.2.3.4"}', "x-internal-call": "true", "x-betterworld-client-ip": "1.2.3.4" },
+      });
+
+      expect(mockRedis.pipeline).toHaveBeenCalledTimes(1); // counted as an ordinary request
+      const keyArg = mockRedis._pipeline.zremrangebyscore.mock.calls[0]?.[0] as string;
+      expect(keyArg).toBe("ratelimit:ip:unknown");
+    });
   });
 });

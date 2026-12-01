@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AgentCard } from "../../src/components/agents/AgentCard";
 import { ApiKeyReveal } from "../../src/components/agents/ApiKeyReveal";
 import { CreateAgentModal } from "../../src/components/agents/CreateAgentModal";
+import { McpConnectCard } from "../../src/components/agents/McpConnectCard";
 import { Button, Card, CardBody } from "../../src/components/ui";
 import { useHumanAuth } from "../../src/hooks/useHumanAuth";
 import { myAgentsApi } from "../../src/lib/humanApi";
@@ -274,6 +275,11 @@ export default function MyAgentsPage() {
             )}
           </>
         )}
+
+        {/* How to connect an assistant over MCP (filled in with a key that was just created) */}
+        <div className="mt-8">
+          <McpConnectCard apiKey={revealedApiKey} />
+        </div>
 
         {/* Create Agent Modal */}
         <CreateAgentModal
