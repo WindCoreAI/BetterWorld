@@ -128,6 +128,34 @@ describe("rateLimit middleware", () => {
     expect(res.headers.get("X-RateLimit-Remaining")).toBe("0");
   });
 
+  it("the anonymous limit can be set per deployment with RATE_LIMIT_PUBLIC", async () => {
+    // Everyone behind one address shares this allowance: a classroom, an event,
+    // or every browser and tool on a machine running the platform in Docker.
+    const mockRedis = createMockRedis(40);
+    mockGetRedis.mockReturnValue(mockRedis as never);
+    const app = createTestApp();
+
+    expect((await app.request("/test")).status).toBe(429);
+
+    process.env.RATE_LIMIT_PUBLIC = "200";
+    try {
+      const res = await app.request("/test");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("X-RateLimit-Limit")).toBe("200");
+    } finally {
+      delete process.env.RATE_LIMIT_PUBLIC;
+    }
+
+    // A value that is not a positive number is ignored rather than switching the limit off.
+    process.env.RATE_LIMIT_PUBLIC = "0";
+    try {
+      const res = await app.request("/test");
+      expect(res.headers.get("X-RateLimit-Limit")).toBe("30");
+    } finally {
+      delete process.env.RATE_LIMIT_PUBLIC;
+    }
+  });
+
   it("allows requests when Redis is unavailable (degraded mode)", async () => {
     mockGetRedis.mockReturnValue(null);
     const app = createTestApp();
