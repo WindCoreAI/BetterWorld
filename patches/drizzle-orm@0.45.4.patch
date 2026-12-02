@@ -1,0 +1,66 @@
+diff --git a/errors.cjs b/errors.cjs
+index b593f0da263a7ad7904f44e89f1c0992c39c4aad..3e108d60c639b452937d7d1bcf7c64c3f1b32c56 100644
+--- a/errors.cjs
++++ b/errors.cjs
+@@ -32,12 +32,26 @@ class DrizzleError extends Error {
+     this.cause = cause;
+   }
+ }
++// BetterWorld patch: query parameters are user data (email addresses, password
++// hashes, tokens, message text). This error's message is written to logs, sent
++// to the error tracker and stored with failed jobs, so it names each
++// parameter's type and never its value.
++function describeQueryParams(params) {
++  if (!Array.isArray(params)) return [];
++  return params.map((value) => {
++    if (value === null) return "<null>";
++    if (Array.isArray(value)) return "<array>";
++    if (value instanceof Date) return "<Date>";
++    return `<${typeof value}>`;
++  });
++}
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
++    const paramKinds = describeQueryParams(params);
+     super(`Failed query: ${query}
+-params: ${params}`);
++params: ${paramKinds}`);
+     this.query = query;
+-    this.params = params;
++    this.params = paramKinds;
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
+diff --git a/errors.js b/errors.js
+index 6db8b6365e30f239bf2738504937ed81733e82dd..3feb58d744245b7813eef63a673ad7facc244054 100644
+--- a/errors.js
++++ b/errors.js
+@@ -7,12 +7,26 @@ class DrizzleError extends Error {
+     this.cause = cause;
+   }
+ }
++// BetterWorld patch: query parameters are user data (email addresses, password
++// hashes, tokens, message text). This error's message is written to logs, sent
++// to the error tracker and stored with failed jobs, so it names each
++// parameter's type and never its value.
++function describeQueryParams(params) {
++  if (!Array.isArray(params)) return [];
++  return params.map((value) => {
++    if (value === null) return "<null>";
++    if (Array.isArray(value)) return "<array>";
++    if (value instanceof Date) return "<Date>";
++    return `<${typeof value}>`;
++  });
++}
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
++    const paramKinds = describeQueryParams(params);
+     super(`Failed query: ${query}
+-params: ${params}`);
++params: ${paramKinds}`);
+     this.query = query;
+-    this.params = params;
++    this.params = paramKinds;
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
