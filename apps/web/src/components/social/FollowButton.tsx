@@ -22,7 +22,7 @@ export function FollowButton({ targetHumanId, compact = false }: FollowButtonPro
     isUnfollowPending,
     statusLoading,
     followError,
-  } = useFollows(targetHumanId);
+  } = useFollows(targetHumanId, { withCounts: false });
 
   const isPending = isFollowPending || isUnfollowPending;
 
