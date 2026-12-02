@@ -199,89 +199,53 @@ jobs:
         run: tail -n 300 "$RUNNER_TEMP/api.log"
 
   image-loop:
-    # The same loop against the image that gets deployed, not the source tree.
-    # This is what catches problems that only exist there: a directory the
-    # non-root user cannot write to (evidence uploads returned 500 in the image
-    # while every other check was green), a package missing from the production
-    # install, a file the Dockerfile forgot to copy. The image also migrates its
-    # own database, starting from one with no extensions, as on a first deploy.
-    name: Core Loop (container image)
+    name: Core Loop (docker compose)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_DB: betterworld_test
-          POSTGRES_USER: betterworld
-          POSTGRES_PASSWORD: betterworld_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    # The stack exactly as the README tells someone to start it: compose.yaml
+    # builds the database, API and web images, migrates, generates this
+    # installation's secrets and starts everything. Then the whole loop is run
+    # against it over public HTTP, and the web app is checked for the things only
+    # a running web server can get wrong.
     env:
-      DATABASE_URL: postgresql://betterworld:betterworld_test@localhost:5432/betterworld_test
-      REDIS_URL: redis://localhost:6379
-      JWT_SECRET: ci-test-jwt-secret-minimum-32-characters
-      EMBEDDED_WORKERS: "true"
       ADMIN_EMAILS: operator@loop.test
-      # The check also covers verification by peer reviewers, which needs three
-      # more sign-ups than the default per-address limit allows.
       AUTH_REGISTER_LIMIT: "20"
       PEER_REVIEW: "1"
-      CORS_ORIGINS: https://app.example.org
+      # Everything this job does comes from one address, and requests made
+      # without signing in share one allowance per address.
+      RATE_LIMIT_PUBLIC: "300"
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Install PostGIS in postgres service
+      - name: Start the platform with docker compose
+        run: docker compose up -d --build --wait
+      - name: It generated its own secrets and did not start with a published one
         run: |
-          PGCONTAINER=$(docker ps --filter "publish=5432" --format "{{.ID}}")
-          docker exec "$PGCONTAINER" sh -c "apt-get update && apt-get install -y --no-install-recommends postgresql-16-postgis-3"
-      - name: Build the API image
-        run: docker build -f infra/Dockerfile -t betterworld-api:ci .
-      - name: Migrate the database with the image
-        run: >-
-          docker run --rm --network host -e DATABASE_URL betterworld-api:ci
-          ./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts
-      - name: Start the API container
-        run: |
-          docker run -d --name api --network host \
-            -e DATABASE_URL -e REDIS_URL -e JWT_SECRET -e EMBEDDED_WORKERS -e ADMIN_EMAILS -e CORS_ORIGINS \
-            -e AUTH_REGISTER_LIMIT \
-            betterworld-api:ci
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:4000/api/v1/health > /dev/null; then
-              echo "API container is up"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "API container did not start"
-          docker logs api
-          exit 1
-      - name: Run the core loop against the container
+          docker compose exec -T api sh -c 'test -s /data/secrets/betterworld.env'
+          docker compose exec -T api sh -c 'test "$(stat -c %a /data/secrets/betterworld.env)" = "600"'
+          docker compose logs api > "$RUNNER_TEMP/api-start.log" 2>&1
+          grep -q "Generated secrets for this installation" "$RUNNER_TEMP/api-start.log"
+      - name: Run the core loop against it
         env:
           API_LOG: ${{ runner.temp }}/api-container.log
         run: |
-          docker logs -f api > "$API_LOG" 2>&1 &
-          sleep 1
+          docker compose logs -f --no-log-prefix api > "$API_LOG" 2>&1 &
+          sleep 2
           node scripts/loop-check.mjs
-      - name: Container log (on failure)
+      - name: Check the web app
+        run: node scripts/web-check.mjs
+      - name: Restarting keeps the data and the secrets
+        run: |
+          before=$(docker compose exec -T api sh -c 'sha256sum /data/secrets/betterworld.env | cut -d" " -f1')
+          docker compose down
+          docker compose up -d --wait
+          after=$(docker compose exec -T api sh -c 'sha256sum /data/secrets/betterworld.env | cut -d" " -f1')
+          test "$before" = "$after"
+          node scripts/web-check.mjs
+      - name: Container logs (on failure)
         if: failure()
-        run: docker logs api 2>&1 | tail -n 300
+        run: docker compose logs --tail 300
 
   guardrail-regression:
     name: Guardrail Regression Suite (200+ adversarial cases)
@@ -423,6 +387,17 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: "betterworld-worker:scan"
+          format: "table"
+          exit-code: "1"
+          severity: "HIGH,CRITICAL"
+          ignore-unfixed: true
+          trivyignores: ".trivyignore"
+      - name: Build Web image for scanning
+        run: docker build -f infra/Dockerfile.web -t betterworld-web:scan .
+      - name: Run Trivy on web image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "betterworld-web:scan"
           format: "table"
           exit-code: "1"
           severity: "HIGH,CRITICAL"

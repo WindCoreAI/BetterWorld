@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 
 import { createApp } from "./app.js";
 import { initDb, initRedis } from "./lib/container.js";
+import { lastLocalSecrets } from "./lib/local-secrets.js";
 import { checkStorage } from "./lib/storage.js";
 import { logger } from "./middleware/logger.js";
 import { startWsServer } from "./ws/server.js";
@@ -105,6 +106,17 @@ if (embedWorkers) {
 if (!isAiConfigured()) {
   logger.warn(
     "ANTHROPIC_API_KEY is not set — running in operator-moderated mode: all submissions and evidence go to the human review queues",
+  );
+}
+
+// Secrets this installation generated for itself (SECRETS_FILE). Say so once,
+// when the file is created: losing it ends every session and makes encrypted
+// messages unreadable, so it belongs in the same backup as the database.
+const localSecrets = lastLocalSecrets();
+if (localSecrets?.created) {
+  logger.info(
+    { file: localSecrets.file },
+    "Generated secrets for this installation. Keep this file and back it up together with the database",
   );
 }
 

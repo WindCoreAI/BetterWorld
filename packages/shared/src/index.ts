@@ -400,5 +400,6 @@ export {
   isAiConfigured,
   adminEmails,
   isAdminEmail,
+  isPublishedExampleSecret,
 } from "./config.js";
 export type { EnvConfig } from "./config.js";

@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -47,7 +49,35 @@ const imgSrc = [
   ...(apiOrigin ? [apiOrigin] : []),
 ].join(" ");
 
+// The container image (infra/Dockerfile.web) asks for a self-contained server:
+// the build output then carries only the files the server needs, traced from
+// the repository root so the workspace packages come along. Other builds
+// (Vercel, `next start`) are unaffected.
+const standalone =
+  process.env.NEXT_OUTPUT === "standalone"
+    ? {
+        output: "standalone" as const,
+        outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
+        // Build tools that the running server never loads. The trace follows
+        // Next's optional `require("webpack")` and `require("typescript")`,
+        // which resolve here because other packages install them, and each
+        // brings its whole tree: minifiers, schema validators, a Go binary.
+        // That was most of the image's files and all of its scanner findings.
+        outputFileTracingExcludes: {
+          "*": [
+            "**/node_modules/.pnpm/webpack@*/**",
+            "**/node_modules/.pnpm/terser-webpack-plugin@*/**",
+            "**/node_modules/.pnpm/terser@*/**",
+            "**/node_modules/.pnpm/typescript@*/**",
+            "**/node_modules/.pnpm/esbuild@*/**",
+            "**/node_modules/.pnpm/@esbuild+*/**",
+          ],
+        },
+      }
+    : {};
+
 const nextConfig: NextConfig = {
+  ...standalone,
   transpilePackages: ["@betterworld/shared"],
   async headers() {
     return [
