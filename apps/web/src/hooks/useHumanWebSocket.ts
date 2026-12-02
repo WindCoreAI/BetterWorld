@@ -11,10 +11,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
 import { getHumanToken } from "../lib/api";
+import { WS_BASE } from "../lib/wsUrl";
 
 type EventHandler = (data: unknown) => void;
 
-const WS_BASE = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:3001";
 const MAX_RECONNECT_DELAY = 30000;
 const INITIAL_RECONNECT_DELAY = 1000;
 

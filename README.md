@@ -149,19 +149,17 @@ What this gives you (`compose.yaml` is short and commented):
 - **The database, Redis, the API with its background workers, and the web app**, each restarted automatically.
 - **Its own secrets.** On first start the API generates the secrets a deployment needs and keeps them in the `data` volume. Nothing here runs with a value from an example file.
 - **Your data in three volumes:** `postgres` (the database), `data` (evidence photos and the secrets) and `redis` (job queues). `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `postgres` and `data` together.
-- **Ports that listen on this machine only** (3000 web, 4000 API, 3001 live updates).
+- **Ports that listen on this machine only** (3000 for the web app, 4000 for the API).
 
 The same optional settings as below (`ANTHROPIC_API_KEY`, `RESEND_API_KEY`, …) go in that `.env` file. One thing differs from a public deployment: on a single machine every browser, script and assistant comes from the same address, and requests made without signing in share one allowance per address (30 a minute). If you script against it and see "Too many requests", set `RATE_LIMIT_PUBLIC` higher.
 
-**Putting it on a server.** It needs HTTPS: browsers only allow the camera and location on a secure page, and the API accepts a plain-`http` web address only from the machine itself. Run a reverse proxy with TLS on the server and point it at the three local ports, for example with [Caddy](https://caddyserver.com):
+**Putting it on a server.** It needs HTTPS: browsers only allow the camera and location on a secure page, and the API accepts a plain-`http` web address only from the machine itself. Run a reverse proxy with TLS on the server and point it at the two local ports, for example with [Caddy](https://caddyserver.com):
 
 ```
 app.example.org {
 	reverse_proxy 127.0.0.1:3000
 }
 api.example.org {
-	@live path /ws/*
-	reverse_proxy @live 127.0.0.1:3001
 	reverse_proxy 127.0.0.1:4000
 }
 ```
@@ -171,7 +169,6 @@ Then tell the platform its public addresses in `.env` and rebuild, because the w
 ```bash
 WEB_URL=https://app.example.org
 API_URL=https://api.example.org
-WS_URL=wss://api.example.org
 ```
 
 ```bash
@@ -226,7 +223,7 @@ The simplest deployment is the Docker setup above on a server behind HTTPS. The 
 - **Images.** `infra/Dockerfile` (API), `infra/Dockerfile.worker` (background workers) and `infra/Dockerfile.web` (web app) build production images. For a single machine, run the API image with `EMBEDDED_WORKERS=true` and no separate worker.
 - **Database.** The API image brings its own database up to date with `./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts`, which `infra/fly.toml` runs on every release.
 - **Files.** Evidence photos are written to `/data` inside the container unless object storage is configured, so mount a volume there.
-- **Live updates** are served on a second port (3001, `WS_PORT`). A deployment that exposes only the API's port has no notifications in the browser until that port is reachable too; everything else works without it.
+- **Live updates** (WebSocket) are served on the API's own port, so they work wherever the API is reachable and the proxy in front passes WebSocket upgrades, as most do by default.
 
 Settings a deployment must change from the local defaults:
 
@@ -236,7 +233,7 @@ Settings a deployment must change from the local defaults:
 | `API_URL`, `WEB_URL` | The public addresses, used in the links the API hands out (evidence photos, pages to open). |
 | `CORS_ORIGINS` | The web app's address. Must be `https` unless it is this machine. |
 | `ADMIN_EMAILS` | Who the operator is. |
-| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL` | For the web build: where the browser finds the API and its live updates. |
+| `NEXT_PUBLIC_API_URL` | For the web build: where the browser finds the API. Live updates are taken to be at the same address. |
 | `TRUSTED_PROXIES` | Only if your proxy is not on this machine or a private network: which connections are proxies whose word about the visitor's address is taken. |
 
 The API logs a warning at startup for the ones it can detect.

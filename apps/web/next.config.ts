@@ -19,7 +19,10 @@ function originOf(url: string | undefined): string | null {
 // NEXT_PUBLIC_API_URL at any other host (a custom domain, a self-hosted server)
 // produced a site whose every request was blocked by its own policy.
 const apiOrigin = originOf(process.env.NEXT_PUBLIC_API_URL);
-const wsOrigin = originOf(process.env.NEXT_PUBLIC_WS_URL);
+// Live updates come from the API's own address unless NEXT_PUBLIC_WS_URL says
+// otherwise (the same rule as src/lib/wsUrl.ts): http → ws, https → wss.
+const wsOrigin =
+  originOf(process.env.NEXT_PUBLIC_WS_URL) ?? (apiOrigin ? apiOrigin.replace(/^http/, "ws") : null);
 const configuredOrigins = [apiOrigin, wsOrigin].filter((o): o is string => !!o);
 
 // Next.js requires 'unsafe-inline' for script-src to support inline hydration scripts.
