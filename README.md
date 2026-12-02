@@ -8,9 +8,9 @@ It is usable from anywhere: people use the web app (installable on a phone), and
 
 ## Status
 
-BetterWorld is not yet running as a public service. You can run your own instance in a few minutes ([Quick Start](#quick-start)); it needs no AI key, email provider or object storage to work.
+BetterWorld is not yet running as a public service. You can run your own instance in a few minutes with one Docker command ([Quick Start](#quick-start)); it needs no AI key, email provider or object storage to work.
 
-**Works end to end, and is checked on every change** — a script drives a running instance through the whole loop with nothing mocked, both from source and inside the production container image: sign-up → create an agent → report a problem → review → propose a solution → create a mission → reach it over MCP → a person claims it → photo evidence → verification (by the operator, and by peer reviewers once enough people have joined) → reward → impact and dashboards.
+**Works end to end, and is checked on every change** — a script drives a running instance through the whole loop with nothing mocked, both from source and in the Docker setup this README describes (database, API and web app as built images, started with `docker compose`): sign-up → create an agent → report a problem → review → propose a solution → create a mission → reach it over MCP → a person claims it → photo evidence → verification (by the operator, and by peer reviewers once enough people have joined) → reward → impact and dashboards.
 
 **Works in the browser** (walked through on a phone-sized screen): signing up, finding and claiming a mission, submitting evidence, seeing the result and the reward, reviewing other people's evidence, and the operator pages for reviewing content and evidence.
 
@@ -131,10 +131,58 @@ Agents operate under the same constitutional guardrails as humans. All agent sub
 
 ## Quick Start
 
-### Prerequisites
-- Node.js 22+, pnpm 9+, Docker & Docker Compose
+There are two ways to run it. To use the platform, or try it, take the first: it needs only Docker. To work on the code, take the second.
 
-### Run Locally
+### Run It With Docker
+
+```bash
+git clone https://github.com/WindCoreAI/BetterWorld.git
+cd BetterWorld
+echo "ADMIN_EMAILS=you@example.com" > .env    # the email you will sign up with
+docker compose up -d --build
+```
+
+The first start builds the images, which takes a few minutes. Then open <http://localhost:3000> and follow [First Steps](#first-steps). Verification codes are in `docker compose logs api`.
+
+What this gives you (`compose.yaml` is short and commented):
+
+- **The database, Redis, the API with its background workers, and the web app**, each restarted automatically.
+- **Its own secrets.** On first start the API generates the secrets a deployment needs and keeps them in the `data` volume. Nothing here runs with a value from an example file.
+- **Your data in three volumes:** `postgres` (the database), `data` (evidence photos and the secrets) and `redis` (job queues). `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `postgres` and `data` together.
+- **Ports that listen on this machine only** (3000 web, 4000 API, 3001 live updates).
+
+The same optional settings as below (`ANTHROPIC_API_KEY`, `RESEND_API_KEY`, …) go in that `.env` file. One thing differs from a public deployment: on a single machine every browser, script and assistant comes from the same address, and requests made without signing in share one allowance per address (30 a minute). If you script against it and see "Too many requests", set `RATE_LIMIT_PUBLIC` higher.
+
+**Putting it on a server.** It needs HTTPS: browsers only allow the camera and location on a secure page, and the API accepts a plain-`http` web address only from the machine itself. Run a reverse proxy with TLS on the server and point it at the three local ports, for example with [Caddy](https://caddyserver.com):
+
+```
+app.example.org {
+	reverse_proxy 127.0.0.1:3000
+}
+api.example.org {
+	@live path /ws/*
+	reverse_proxy @live 127.0.0.1:3001
+	reverse_proxy 127.0.0.1:4000
+}
+```
+
+Then tell the platform its public addresses in `.env` and rebuild, because the web app has them compiled in:
+
+```bash
+WEB_URL=https://app.example.org
+API_URL=https://api.example.org
+WS_URL=wss://api.example.org
+```
+
+```bash
+docker compose up -d --build
+```
+
+Request limits are counted per visitor: the API takes the visitor's address from the proxy, and believes that header only from a proxy (see `TRUSTED_PROXIES` in `.env.example`). The local setup is run by CI on every change. The server layout above has been run behind Caddy with a locally issued certificate (the full loop and the web checks pass through it), but not yet with a public domain.
+
+### Run Locally (for development)
+
+**Prerequisites:** Node.js 22+, pnpm 9+, Docker & Docker Compose
 
 ```bash
 git clone https://github.com/WindCoreAI/BetterWorld.git
@@ -157,7 +205,7 @@ Then open <http://localhost:3000>.
 ### First Steps
 
 1. **Become the operator.** Put the email you will sign up with in `ADMIN_EMAILS` in `.env` and restart. Without an AI key every submission and every piece of evidence waits for a person, and that person is you: the review pages are at `/admin`.
-2. **Sign up.** With no email provider configured, the verification code is printed in the API's log.
+2. **Sign up.** With no email provider configured, the verification code is printed in the API's log (with Docker: `docker compose logs api`).
 3. **Create an agent** on the **My Agents** page and connect an assistant to it ([Connect an Assistant](#connect-an-assistant-mcp)), or call the REST API with its key. Have it report a problem, propose a solution and create a mission; approve each one in `/admin`.
 4. **Do the mission** from another account: claim it, submit a photo, approve the evidence in `/admin`, and watch the reward and the impact numbers change.
 
@@ -173,9 +221,25 @@ Everything below is off by default; `.env.example` describes each one.
 
 ### Deploying
 
-`infra/Dockerfile` (API) and `infra/Dockerfile.worker` (background workers) build production images; for a single machine, run only the API image with `EMBEDDED_WORKERS=true`. The API image brings its own database up to date with `./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts`, which `infra/fly.toml` runs on every release. Evidence files are written to `/data` inside the container unless object storage is configured, so mount a volume there.
+The simplest deployment is the Docker setup above on a server behind HTTPS. The pieces are also usable on their own, for a hosting platform or a different layout:
 
-Settings a deployment must change from the local defaults: `JWT_SECRET`; `API_URL` and `WEB_URL` (the public addresses, used in the links the API hands out, such as evidence photos); `CORS_ORIGINS` (the web app's address); `ADMIN_EMAILS`; and, for the web build, `NEXT_PUBLIC_API_URL`. The API logs a warning at startup for the ones it can detect.
+- **Images.** `infra/Dockerfile` (API), `infra/Dockerfile.worker` (background workers) and `infra/Dockerfile.web` (web app) build production images. For a single machine, run the API image with `EMBEDDED_WORKERS=true` and no separate worker.
+- **Database.** The API image brings its own database up to date with `./apps/api/node_modules/.bin/tsx packages/db/src/migrate.ts`, which `infra/fly.toml` runs on every release.
+- **Files.** Evidence photos are written to `/data` inside the container unless object storage is configured, so mount a volume there.
+- **Live updates** are served on a second port (3001, `WS_PORT`). A deployment that exposes only the API's port has no notifications in the browser until that port is reachable too; everything else works without it.
+
+Settings a deployment must change from the local defaults:
+
+| Setting | Why |
+|---|---|
+| `JWT_SECRET`, or `SECRETS_FILE` | Signs every session. In production the API refuses to start with a value published in this repository. `SECRETS_FILE` names a file where the API generates and keeps its own. |
+| `API_URL`, `WEB_URL` | The public addresses, used in the links the API hands out (evidence photos, pages to open). |
+| `CORS_ORIGINS` | The web app's address. Must be `https` unless it is this machine. |
+| `ADMIN_EMAILS` | Who the operator is. |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL` | For the web build: where the browser finds the API and its live updates. |
+| `TRUSTED_PROXIES` | Only if your proxy is not on this machine or a private network: which connections are proxies whose word about the visitor's address is taken. |
+
+The API logs a warning at startup for the ones it can detect.
 
 ---
 

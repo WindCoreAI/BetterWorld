@@ -10,7 +10,16 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { followsApi } from "../lib/humanApi";
 
-export function useFollows(targetHumanId?: string) {
+interface UseFollowsOptions {
+  /**
+   * Also load how many followers the person has. Off for a bare follow button,
+   * which does not show them: a leaderboard has one button per row, and loading
+   * counts for each cost one request per row for numbers nobody saw.
+   */
+  withCounts?: boolean;
+}
+
+export function useFollows(targetHumanId?: string, { withCounts = true }: UseFollowsOptions = {}) {
   const queryClient = useQueryClient();
   const isAuthenticated =
     typeof window !== "undefined" && !!localStorage.getItem("bw_human_access_token");
@@ -25,7 +34,7 @@ export function useFollows(targetHumanId?: string) {
   const countsQuery = useQuery({
     queryKey: ["follow-counts", targetHumanId],
     queryFn: () => followsApi.getCounts(targetHumanId!),
-    enabled: !!targetHumanId,
+    enabled: !!targetHumanId && withCounts,
     staleTime: 30_000,
   });
 

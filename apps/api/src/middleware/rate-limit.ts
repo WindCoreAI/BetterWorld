@@ -4,18 +4,32 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 
 import type { AuthEnv } from "./auth.js";
+import { logger } from "./logger.js";
+import { parseTrustedProxies, resolveClientIp, type ProxyTrust } from "../lib/client-ip.js";
 
 /**
- * Trusted proxy CIDRs. Only trust X-Forwarded-For from these sources.
- * Configurable via TRUSTED_PROXIES env var (comma-separated IPs/CIDRs).
- * Fly.io sets Fly-Client-IP which is always trustworthy from their edge.
+ * Which connections are proxies whose forwarding headers are believed (see
+ * lib/client-ip.ts). Read from TRUSTED_PROXIES, and read again if it changes.
  */
-const TRUSTED_PROXY_SET = new Set(
-  (process.env.TRUSTED_PROXIES ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
-);
+let proxyTrust: { setting: string | undefined; trust: ProxyTrust } | null = null;
+
+function trustedProxies(): ProxyTrust {
+  const setting = process.env.TRUSTED_PROXIES;
+  if (!proxyTrust || proxyTrust.setting !== setting) {
+    const trust = parseTrustedProxies(setting);
+    if (trust.invalid.length > 0) {
+      logger.warn(
+        { invalid: trust.invalid },
+        "TRUSTED_PROXIES has entries that are not addresses or ranges; they are ignored",
+      );
+    }
+    proxyTrust = { setting, trust };
+  }
+  return proxyTrust.trust;
+}
+
+/** Proxies already reported as missing from TRUSTED_PROXIES, so each is reported once. */
+const reportedUnlistedProxies = new Set<string>();
 
 /**
  * A request the server makes to itself: the MCP endpoint calling a REST route
@@ -41,40 +55,60 @@ function socketAddress(c: Context): string | undefined {
 }
 
 /**
- * Extract a reliable client IP for rate-limiting.
+ * The client a request came from, for every per-address limit.
  *
- * Priority:
- * 1. The outer client's IP, for a request the server makes to itself
- * 2. Fly-Client-IP header — only when running on Fly.io, where the edge sets it
- * 3. X-Forwarded-For first hop — only if the connecting IP is a trusted proxy
- * 4. X-Real-IP (set by most reverse proxies), then the socket address
+ * 1. For a request the server makes to itself: the client of the outer request.
+ * 2. On Fly.io: Fly-Client-IP, which the edge sets and a client cannot.
+ * 3. Otherwise the address of the connection, unless that is a proxy, in which
+ *    case what the proxy reports (lib/client-ip.ts has the rules).
+ *
+ * A header is never believed on its own. X-Real-IP used to be, so wherever the
+ * API was reachable without a proxy that overwrites it, a caller could send a
+ * different value with each request and no per-address limit applied to them,
+ * the sign-in attempt limit included.
  */
 export function getClientIp(c: Context): string {
   const internal = internalCallOf(c);
   if (internal) return internal.clientIp;
 
   // Fly's edge always sets this and strips any value the client sent. Anywhere
-  // else it is just a header the client controls: trusting it let a caller pick
-  // a new rate-limit bucket for every request.
+  // else it is just a header the client controls.
   const flyClientIp = process.env.FLY_APP_NAME ? c.req.header("Fly-Client-IP") : undefined;
   if (flyClientIp) {
     return flyClientIp.trim();
   }
 
-  // Only trust X-Forwarded-For if the immediate upstream is a known proxy
-  const connectingIp = c.req.header("X-Real-IP") ?? "";
-  if (TRUSTED_PROXY_SET.size > 0 && TRUSTED_PROXY_SET.has(connectingIp)) {
-    const forwarded = c.req.header("X-Forwarded-For");
-    if (forwarded) {
-      const firstHop = forwarded.split(",")[0]?.trim();
-      if (firstHop) return firstHop;
-    }
+  const result = resolveClientIp(
+    {
+      peer: socketAddress(c),
+      forwardedFor: c.req.header("X-Forwarded-For"),
+      realIp: c.req.header("X-Real-IP"),
+    },
+    trustedProxies(),
+  );
+
+  if (result.unlistedProxy && !reportedUnlistedProxies.has(result.unlistedProxy) && reportedUnlistedProxies.size < 50) {
+    reportedUnlistedProxies.add(result.unlistedProxy);
+    logger.warn(
+      { proxy: result.unlistedProxy },
+      "Requests are arriving through a proxy that TRUSTED_PROXIES does not list, so all of its visitors are " +
+        "counted as one client and share one rate limit. Add its address to TRUSTED_PROXIES",
+    );
   }
 
-  // Fall back to X-Real-IP (set by most reverse proxies), then to the address
-  // the connection actually came from, so that direct callers are not all
-  // counted as one "unknown" client.
-  return connectingIp || socketAddress(c) || "unknown";
+  return result.ip;
+}
+
+/**
+ * Requests per minute allowed to one address without signing in. Everyone
+ * behind that address shares it, so an operator can raise it with
+ * RATE_LIMIT_PUBLIC where many people come from one address (a classroom, an
+ * event, or every browser and tool on a machine running the platform in
+ * Docker), or lower it under abuse.
+ */
+function publicLimit(): number {
+  const value = Number.parseInt(process.env.RATE_LIMIT_PUBLIC ?? "", 10);
+  return Number.isInteger(value) && value > 0 ? value : RATE_LIMIT_DEFAULTS.public.limit;
 }
 
 /**
@@ -104,7 +138,10 @@ export function rateLimit(overrides?: Partial<Record<RateLimitRole, { limit: num
     }
 
     const role = (c.get("authRole") ?? "public") as RateLimitRole;
-    const defaults = RATE_LIMIT_DEFAULTS[role];
+    const defaults =
+      role === "public"
+        ? { ...RATE_LIMIT_DEFAULTS.public, limit: publicLimit() }
+        : RATE_LIMIT_DEFAULTS[role];
     let config = overrides?.[role]
       ? { ...defaults, ...overrides[role] }
       : { ...defaults };

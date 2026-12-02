@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 
 import PortfolioContent from "./PortfolioContent";
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { serverApiBase } from "../../../src/lib/serverApi";
 
 interface Props {
   params: Promise<{ humanId: string }>;
@@ -13,7 +11,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { humanId } = await params;
 
   try {
-    const res = await fetch(`${API_BASE}/api/v1/portfolios/${humanId}`, {
+    const res = await fetch(`${serverApiBase()}/api/v1/portfolios/${humanId}`, {
       next: { revalidate: 300 },
     });
 

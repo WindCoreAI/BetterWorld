@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 
 import { config } from "dotenv";
 
+import { loadLocalSecrets } from "./local-secrets.js";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const apiRoot = path.resolve(here, "../..");
 const repoRoot = path.resolve(apiRoot, "../..");
@@ -23,3 +25,8 @@ config({
   path: [path.join(apiRoot, ".env"), path.join(repoRoot, ".env")],
   quiet: true,
 });
+
+// With SECRETS_FILE set, an installation that was given no secrets gets its own
+// random ones on first start (see local-secrets.ts). Anything the environment
+// or `.env` already set stays as it is.
+loadLocalSecrets(process.env.SECRETS_FILE);

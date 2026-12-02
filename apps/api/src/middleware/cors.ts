@@ -4,11 +4,32 @@ import pino from "pino";
 const corsLogger = pino({ name: "cors" });
 
 /**
- * FR-028: Validate CORS origin URLs.
- * In production, origins must start with https:// and contain no wildcards.
+ * The machine itself: http://localhost, http://127.0.0.1 or http://[::1], on
+ * any port. Nothing on the network can sit between a browser and a page it
+ * loaded from its own machine, which is why browsers treat these as secure
+ * without TLS. The host is compared exactly, so localhost.example.org and
+ * localhost@example.org are not loopback.
  */
-function validateOrigins(origins: string[]): string[] {
-  const isProd = process.env.NODE_ENV === "production";
+export function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * FR-028: Validate CORS origin URLs.
+ * In production, origins must use https:// and contain no wildcards. The one
+ * exception is a loopback origin that the operator listed: without it, a
+ * production build could not be used from the machine it runs on, which is how
+ * anyone trying the platform with Docker runs it.
+ */
+export function validateOrigins(
+  origins: string[],
+  isProd: boolean = process.env.NODE_ENV === "production",
+): string[] {
   const validated: string[] = [];
 
   for (const origin of origins) {
@@ -17,7 +38,7 @@ function validateOrigins(origins: string[]): string[] {
 
     // In production, enforce https and no wildcards
     if (isProd) {
-      if (!trimmed.startsWith("https://")) {
+      if (!trimmed.startsWith("https://") && !isLoopbackOrigin(trimmed)) {
         corsLogger.warn({ origin: trimmed }, "CORS origin rejected: must use https:// in production");
         continue;
       }

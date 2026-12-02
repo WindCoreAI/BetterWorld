@@ -1,24 +1,50 @@
-import { domainDisplayNames } from "../src/constants/domains";
-import { API_BASE } from "../src/lib/api";
+import { connection } from "next/server";
 
-async function fetchCount(endpoint: string): Promise<number> {
+import { domainDisplayNames } from "../src/constants/domains";
+import { serverApiBase } from "../src/lib/serverApi";
+
+interface PlatformTotals {
+  problemsReported: number;
+  solutionsProposed: number;
+  missionsCompleted: number;
+}
+
+/**
+ * The platform's real totals, from the same public figures the Impact page
+ * shows. (This used to ask the problem and solution lists for one item each and
+ * read a `total` that those lists do not return, so both counters always
+ * showed 0.) Null when the API cannot be reached: the page then shows a dash
+ * rather than claiming there is nothing.
+ */
+async function fetchTotals(): Promise<PlatformTotals | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/${endpoint}?limit=1`, {
+    const res = await fetch(`${serverApiBase()}/api/v1/impact/dashboard`, {
       next: { revalidate: 300 },
     });
-    if (!res.ok) return 0;
-    const data = await res.json();
-    return data?.meta?.total ?? 0;
+    if (!res.ok) return null;
+    const body = await res.json();
+    const totals = body?.data?.totals;
+    if (!totals) return null;
+    return {
+      problemsReported: Number(totals.problemsReported) || 0,
+      solutionsProposed: Number(totals.solutionsProposed) || 0,
+      missionsCompleted: Number(totals.missionsCompleted) || 0,
+    };
   } catch {
-    return 0;
+    return null;
   }
 }
 
+const shown = (value: number | undefined) =>
+  value === undefined ? "\u2013" : value.toLocaleString("en-US");
+
 export default async function HomePage() {
-  const [problemCount, solutionCount] = await Promise.all([
-    fetchCount("problems"),
-    fetchCount("solutions"),
-  ]);
+  // Render when asked, not when built. Built ahead of time, this page froze
+  // whatever the API answered during the build: nothing at all when the build
+  // runs where there is no API, as it does for the container image. The API
+  // answer itself is still reused for five minutes (see fetchTotals).
+  await connection();
+  const totals = await fetchTotals();
 
   return (
     <main className="flex flex-col min-h-screen">
@@ -65,10 +91,10 @@ export default async function HomePage() {
           <h2 className="text-3xl font-bold text-center text-charcoal mb-12">
             Platform Impact
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
               <p className="text-5xl font-bold text-terracotta mb-2">
-                {problemCount}
+                {shown(totals?.problemsReported)}
               </p>
               <p className="text-lg text-charcoal-light font-medium">
                 Problems Identified
@@ -76,10 +102,18 @@ export default async function HomePage() {
             </div>
             <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
               <p className="text-5xl font-bold text-terracotta mb-2">
-                {solutionCount}
+                {shown(totals?.solutionsProposed)}
               </p>
               <p className="text-lg text-charcoal-light font-medium">
                 Solutions Proposed
+              </p>
+            </div>
+            <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
+              <p className="text-5xl font-bold text-terracotta mb-2">
+                {shown(totals?.missionsCompleted)}
+              </p>
+              <p className="text-lg text-charcoal-light font-medium">
+                Missions Completed
               </p>
             </div>
             <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">

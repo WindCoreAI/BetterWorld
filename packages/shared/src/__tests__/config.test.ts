@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { adminEmails, envSchema, isAdminEmail, isAiConfigured } from "../config.js";
+import {
+  adminEmails,
+  envSchema,
+  isAdminEmail,
+  isAiConfigured,
+  isPublishedExampleSecret,
+  loadConfig,
+  resetConfig,
+} from "../config.js";
 
 const BASE = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
@@ -82,5 +90,63 @@ describe("operator emails", () => {
   it("grants nobody admin when ADMIN_EMAILS is unset", () => {
     expect(isAdminEmail("ops@example.org", {})).toBe(false);
     expect(isAdminEmail("", {})).toBe(false);
+  });
+});
+
+describe("token secrets published with the project", () => {
+  // Every example value this repository has printed that is long enough to
+  // pass the length check. Whoever knows the secret can sign a token for any
+  // account, so a deployment must not start with one of them.
+  const PUBLISHED = [
+    "dev-jwt-secret-change-in-production-0123456789",
+    "dev-jwt-secret-change-in-production",
+    "dev-jwt-secret-do-not-use-in-production",
+    "ci-test-jwt-secret-minimum-32-characters",
+    "your-jwt-secret-min-32-chars-for-testing",
+    "your-jwt-secret-min-32-chars-required",
+    "test-jwt-secret-for-admin-min-16-chars",
+    "YourBase64EncodedJWTSecretHere==",
+    "xK7vF3nL9wQ2zR8mP1aT4yH6jB5sD0cG8eV1qU3oI9pW2rN7tY6hM4lK5fA0bX3c",
+  ];
+
+  const production = (secret: string) => {
+    resetConfig();
+    try {
+      return loadConfig({ ...BASE, NODE_ENV: "production", JWT_SECRET: secret });
+    } finally {
+      resetConfig();
+    }
+  };
+
+  it.each(PUBLISHED)("refuses to start in production with %s", (secret) => {
+    expect(isPublishedExampleSecret(secret)).toBe(true);
+    expect(() => production(secret)).toThrow(/JWT_SECRET: this is an example value/);
+  });
+
+  it("starts in production with a secret of the operator's own", () => {
+    const own = "kq3ZrT0pV8sJm2Lx7HcN4bWfYd9Ga6Ue1Ri5Oo-PtQwSyEzXvBnMlKjHgFdSaAzQ";
+
+    expect(isPublishedExampleSecret(own)).toBe(false);
+    expect(production(own).JWT_SECRET).toBe(own);
+  });
+
+  it("still lets the example value run a development machine", () => {
+    resetConfig();
+    const config = loadConfig({ ...BASE, NODE_ENV: "development", JWT_SECRET: PUBLISHED[0] });
+    resetConfig();
+
+    expect(config.JWT_SECRET).toBe(PUBLISHED[0]);
+  });
+
+  it("says how to make a real one, and does not repeat the secret it was given", () => {
+    let message = "";
+    try {
+      production(PUBLISHED[0]!);
+    } catch (err) {
+      message = (err as Error).message;
+    }
+
+    expect(message).toContain("randomBytes");
+    expect(message).not.toContain(PUBLISHED[0]);
   });
 });

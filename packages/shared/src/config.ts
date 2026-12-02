@@ -81,6 +81,29 @@ export type EnvConfig = z.infer<typeof envSchema>;
 
 let _config: EnvConfig | null = null;
 
+/**
+ * Token secrets that are not secret: every value this repository has ever
+ * printed in an example file, a guide or a workflow. Whoever knows the secret
+ * can sign a token for any account, operators included, so a deployment
+ * running with one of these is open to anyone who has read the repository.
+ */
+const PUBLISHED_SECRET_MARKERS = [
+  "change-in-production",
+  "change-me",
+  "do-not-use-in-production",
+  "your-jwt-secret",
+  "yourbase64encoded",
+  "test-jwt-secret",
+  "ci-test-jwt-secret",
+  "xk7vf3nl9wq2zr8mp1at4yh6jb5sd0cg8ev1qu3oi9pw2rn7ty6hm4lk5fa0bx3c",
+];
+
+/** True when `secret` is one of the example values published with this project. */
+export function isPublishedExampleSecret(secret: string): boolean {
+  const lowered = secret.toLowerCase();
+  return PUBLISHED_SECRET_MARKERS.some((marker) => lowered.includes(marker));
+}
+
 export function loadConfig(env: Record<string, string | undefined> = process.env): EnvConfig {
   if (_config) return _config;
 
@@ -91,6 +114,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       .map(([key, errors]) => `  ${key}: ${(errors ?? []).join(", ")}`)
       .join("\n");
     throw new Error(`Invalid environment configuration:\n${missing}`);
+  }
+
+  if (result.data.NODE_ENV === "production" && isPublishedExampleSecret(result.data.JWT_SECRET)) {
+    throw new Error(
+      "Invalid environment configuration:\n" +
+        "  JWT_SECRET: this is an example value published with the project, so anyone can sign in as anyone. " +
+        'Generate your own: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'base64url\'))"',
+    );
   }
 
   _config = result.data;

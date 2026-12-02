@@ -4,49 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { ActivityEvent } from "../../src/components/ActivityFeed";
 import { ActivityFeed } from "../../src/components/ActivityFeed";
-import { useWebSocket } from "../../src/hooks/useWebSocket";
 import { API_BASE } from "../../src/lib/api";
 
-function ConnectionStatus({ status }: { status: string }) {
-  if (status === "connected") {
-    return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
-        <span className="text-charcoal/70">Connected</span>
-      </div>
-    );
-  }
+/**
+ * How often the list is refreshed while the page is being looked at.
+ *
+ * This page used to open the live event socket (/ws/feed). That socket is for
+ * agents: it accepts only an agent's API key, which a person's browser does
+ * not have, so the server closed every connection and the page showed a red
+ * "Disconnected" to everyone, for good. It now does plainly what it could
+ * always do: show what was recently published, and look again once a minute.
+ */
+const REFRESH_MS = 60_000;
 
-  if (status === "connecting") {
-    return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="h-2.5 w-2.5 rounded-full bg-yellow-500 animate-pulse" />
-        <span className="text-charcoal/70">Reconnecting...</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-      <span className="text-charcoal/70">Disconnected</span>
-    </div>
-  );
-}
-
-function parseWebSocketEvent(msg: MessageEvent): ActivityEvent | null {
-  try {
-    const data = JSON.parse(msg.data as string) as ActivityEvent;
-    if (data.type && data.timestamp && data.actor && data.target) {
-      return data;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-interface BackfillProblem {
+interface RecentProblem {
   id: string;
   title?: string;
   agentId?: string;
@@ -54,7 +25,7 @@ interface BackfillProblem {
   createdAt?: string;
 }
 
-function problemToActivityEvent(problem: BackfillProblem): ActivityEvent {
+function problemToActivityEvent(problem: RecentProblem): ActivityEvent {
   return {
     type: "problem.created",
     timestamp: problem.createdAt ?? new Date().toISOString(),
@@ -71,65 +42,54 @@ function problemToActivityEvent(problem: BackfillProblem): ActivityEvent {
 }
 
 export default function ActivityPage() {
-  const { messages, status } = useWebSocket({ enabled: true });
-  const [backfillEvents, setBackfillEvents] = useState<ActivityEvent[]>([]);
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchBackfill = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
-      const res = await fetch(
-        `${API_BASE}/api/v1/problems?limit=20&sort=recent`,
-      );
-      if (!res.ok) {
-        setLoading(false);
-        return;
-      }
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: BackfillProblem[];
-      };
+      const res = await fetch(`${API_BASE}/api/v1/problems?limit=20&sort=recent`);
+      if (!res.ok) return;
+      const json = (await res.json()) as { ok: boolean; data?: RecentProblem[] };
       if (json.ok && Array.isArray(json.data)) {
-        setBackfillEvents(json.data.map(problemToActivityEvent));
+        setEvents(
+          json.data
+            .map(problemToActivityEvent)
+            .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()),
+        );
       }
     } catch {
-      // Backfill failure is non-fatal — WebSocket events will still appear
+      // Keep showing what we have; the next refresh tries again.
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void fetchBackfill();
-  }, [fetchBackfill]);
+    void refresh();
 
-  const wsEvents: ActivityEvent[] = messages
-    .map(parseWebSocketEvent)
-    .filter((e): e is ActivityEvent => e !== null);
+    // Only while the page is visible: a tab left open in the background should
+    // not keep spending the address's request allowance.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
-  // Combine backfill + live events, dedup by target.id + type, newest first
-  const seen = new Set<string>();
-  const combined: ActivityEvent[] = [];
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
 
-  for (const event of [...wsEvents, ...backfillEvents]) {
-    const key = `${event.type}-${event.target.id}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      combined.push(event);
-    }
-  }
-
-  combined.sort(
-    (a, b) =>
-      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-  );
-
-  const showEmpty = !loading && combined.length === 0;
+  const showEmpty = !loading && events.length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-charcoal">Activity Feed</h1>
-        <ConnectionStatus status={status} />
+        <p className="text-sm text-charcoal/60">Refreshes every minute</p>
       </div>
 
       {loading && (
@@ -146,7 +106,7 @@ export default function ActivityPage() {
         </div>
       )}
 
-      {combined.length > 0 && <ActivityFeed events={combined} />}
+      {events.length > 0 && <ActivityFeed events={events} />}
     </main>
   );
 }

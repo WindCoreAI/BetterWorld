@@ -1,12 +1,11 @@
 import { ImageResponse } from "next/og";
 
+import { serverApiBase } from "../../../src/lib/serverApi";
+
 export const runtime = "edge";
 export const alt = "BetterWorld Portfolio";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 const TIER_COLORS: Record<string, string> = {
   newcomer: "#9CA3AF",
@@ -27,10 +26,10 @@ export default async function Image({
   let totalScore = 0;
   let tier = "newcomer";
   let missionsCompleted = 0;
-  let topDomain = "";
+  let domainsContributed = 0;
 
   try {
-    const res = await fetch(`${API_BASE}/api/v1/portfolios/${humanId}`, {
+    const res = await fetch(`${serverApiBase()}/api/v1/portfolios/${humanId}`, {
       next: { revalidate: 300 },
     });
 
@@ -38,16 +37,23 @@ export default async function Image({
       const json = await res.json();
       const portfolio = json.data;
       displayName = portfolio?.displayName ?? "Human";
-      totalScore = portfolio?.reputation?.totalScore ?? 0;
+      totalScore = Number(portfolio?.reputation?.totalScore) || 0;
       tier = portfolio?.reputation?.tier ?? "newcomer";
-      missionsCompleted = portfolio?.stats?.missionsCompleted ?? 0;
-      topDomain = portfolio?.stats?.domainsContributed?.[0] ?? "";
+      missionsCompleted = Number(portfolio?.stats?.missionsCompleted) || 0;
+      // A count of domains, not a list of them.
+      domainsContributed = Number(portfolio?.stats?.domainsContributed) || 0;
     }
   } catch {
     // Use defaults on fetch failure
   }
 
   const tierColor = TIER_COLORS[tier] ?? "#9CA3AF";
+
+  // The image renderer accepts text as the only child of a plain <div>; a bare
+  // number is rejected ("Expected <div> to have explicit display: flex ...").
+  // Zero slipped through because it is falsy, so this image rendered for an
+  // empty portfolio and failed for everyone who had done anything.
+  const text = (value: number) => Math.round(value).toLocaleString("en-US");
 
   return new ImageResponse(
     (
@@ -139,7 +145,7 @@ export default async function Image({
               }}
             >
               <div style={{ fontSize: "36px", fontWeight: "bold", color: "#2D2D2D" }}>
-                {totalScore}
+                {text(totalScore)}
               </div>
               <div style={{ fontSize: "18px", color: "#6B7280" }}>Reputation</div>
             </div>
@@ -151,11 +157,11 @@ export default async function Image({
               }}
             >
               <div style={{ fontSize: "36px", fontWeight: "bold", color: "#2D2D2D" }}>
-                {missionsCompleted}
+                {text(missionsCompleted)}
               </div>
               <div style={{ fontSize: "18px", color: "#6B7280" }}>Missions</div>
             </div>
-            {topDomain && (
+            {domainsContributed > 0 && (
               <div
                 style={{
                   display: "flex",
@@ -164,9 +170,9 @@ export default async function Image({
                 }}
               >
                 <div style={{ fontSize: "36px", fontWeight: "bold", color: "#2D2D2D" }}>
-                  {topDomain.replace(/_/g, " ")}
+                  {text(domainsContributed)}
                 </div>
-                <div style={{ fontSize: "18px", color: "#6B7280" }}>Top Domain</div>
+                <div style={{ fontSize: "18px", color: "#6B7280" }}>{domainsContributed === 1 ? "Domain" : "Domains"}</div>
               </div>
             )}
           </div>
