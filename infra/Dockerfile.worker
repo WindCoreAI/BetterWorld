@@ -11,6 +11,9 @@ WORKDIR /app
 
 # Manifests first, so this layer is rebuilt only when dependencies change.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
+# Changes this project makes to its dependencies; the install applies them and
+# refuses to run without them.
+COPY patches patches/
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/

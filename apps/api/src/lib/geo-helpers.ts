@@ -163,9 +163,9 @@ export function buildPostGISProximityFilter(
   if (!VALID_GEO_COLUMNS.has(columnName)) {
     throw new Error(`Invalid geography column name: ${columnName}`);
   }
-  return sql.raw(
-    `ST_DWithin(${columnName}, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, ${radiusMeters})`,
-  );
+  // Only the allowlisted column name is written into the query text; the
+  // coordinates and radius are sent as parameters, like every other value.
+  return sql`ST_DWithin(${sql.raw(columnName)}, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, ${radiusMeters})`;
 }
 
 /**
@@ -185,9 +185,7 @@ export function buildPostGISDistanceSelect(
   if (!VALID_GEO_COLUMNS.has(columnName)) {
     throw new Error(`Invalid geography column name: ${columnName}`);
   }
-  return sql.raw(
-    `ST_Distance(${columnName}, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography)`,
-  );
+  return sql`ST_Distance(${sql.raw(columnName)}, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography)`;
 }
 
 /**
