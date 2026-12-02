@@ -138,11 +138,13 @@ There are two ways to run it. To use the platform, or try it, take the first: it
 ```bash
 git clone https://github.com/WindCoreAI/BetterWorld.git
 cd BetterWorld
-echo "ADMIN_EMAILS=you@example.com" > .env    # the email you will sign up with
+echo "ADMIN_EMAILS=you@example.com" >> .env    # the email you will sign up with
 docker compose up -d --build
 ```
 
 The first start builds the images, which takes a few minutes. Then open <http://localhost:3000> and follow [First Steps](#first-steps). Verification codes are in `docker compose logs api`.
+
+(`>>` adds a line to `.env` and creates the file if there is none. If you already have a `.env` from development, it is kept, and this setup reads the optional settings from it too, such as an AI or email key.)
 
 What this gives you (`compose.yaml` is short and commented):
 
