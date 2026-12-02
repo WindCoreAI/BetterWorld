@@ -194,6 +194,20 @@ app.get("/healthz", (c) => {
   return c.json({ ok: true, service: "ws-feed" });
 });
 
+/**
+ * Serve the WebSocket endpoints (/ws/feed, /ws/human) on a server that is
+ * already listening, so that live updates are reachable wherever the API is.
+ *
+ * They used to exist only on their own port (WS_PORT). A deployment that
+ * exposes one port for the API, as most hosting platforms and reverse proxy
+ * setups do, therefore had no live updates at all. Only requests that ask to
+ * upgrade to a WebSocket are handled here; everything else on that server is
+ * untouched.
+ */
+export function attachWebSocket(server: Parameters<typeof injectWebSocket>[0]): void {
+  injectWebSocket(server);
+}
+
 export function startWsServer(portOverride?: number) {
   const wsPort = portOverride ?? (Number(process.env.WS_PORT) || 3001);
   const databaseUrl =

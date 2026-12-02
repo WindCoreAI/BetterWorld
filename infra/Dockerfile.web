@@ -29,9 +29,10 @@ COPY tsconfig.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 
-# Where the browser finds the API and its WebSocket feed.
+# Where the browser finds the API. Live updates (WebSocket) are taken to be at
+# the same address unless NEXT_PUBLIC_WS_URL names another.
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000
-ARG NEXT_PUBLIC_WS_URL=ws://localhost:3001
+ARG NEXT_PUBLIC_WS_URL=
 ARG NEXT_PUBLIC_SENTRY_DSN=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL \

@@ -7,7 +7,7 @@ import { initDb, initRedis } from "./lib/container.js";
 import { lastLocalSecrets } from "./lib/local-secrets.js";
 import { checkStorage } from "./lib/storage.js";
 import { logger } from "./middleware/logger.js";
-import { startWsServer } from "./ws/server.js";
+import { attachWebSocket, startWsServer } from "./ws/server.js";
 
 // Load and validate environment variables (fails fast on missing/invalid vars)
 const config = loadConfig();
@@ -65,7 +65,12 @@ function shutdown(signal: string) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
-// Start WebSocket server on separate port (default 3001)
+// Live updates (WebSocket) on the API's own port, so they are reachable wherever
+// the API is.
+attachWebSocket(server);
+
+// And on their own port (WS_PORT, default 3001), where they used to be the
+// only place: existing setups that point at it keep working.
 // DB and Redis are already initialized above (container uses singletons)
 try {
   startWsServer();

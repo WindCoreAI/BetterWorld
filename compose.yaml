@@ -14,7 +14,7 @@
 #   ADMIN_EMAILS       who the operator is (comma-separated sign-up emails)
 #   ANTHROPIC_API_KEY  let the AI decide clear cases instead of a person
 #   RESEND_API_KEY     email verification codes instead of logging them
-#   WEB_URL, API_URL, WS_URL   public addresses, when not on localhost
+#   WEB_URL, API_URL   public addresses, when not on localhost
 #   BIND_ADDRESS       which network interface the ports listen on
 #
 # Secrets are not settings here. On first start the API generates its own and
@@ -103,9 +103,8 @@ services:
       # Evidence photos and the generated secrets. Back this up with the database.
       - data:/data
     ports:
+      # The API, and live updates (WebSocket) on the same port.
       - "${BIND_ADDRESS:-127.0.0.1}:4000:4000"
-      # Live updates (WebSocket).
-      - "${BIND_ADDRESS:-127.0.0.1}:3001:3001"
     healthcheck:
       test:
         - CMD
@@ -125,7 +124,6 @@ services:
         # Compiled into the pages the browser downloads: changing them means
         # rebuilding (`docker compose up -d --build`).
         NEXT_PUBLIC_API_URL: ${API_URL:-http://localhost:4000}
-        NEXT_PUBLIC_WS_URL: ${WS_URL:-ws://localhost:3001}
     restart: unless-stopped
     depends_on:
       api:

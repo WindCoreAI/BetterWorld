@@ -137,6 +137,30 @@ await step("The browser is allowed to reach the API", async () => {
   return `policy allows ${apiOrigin}; API accepts ${origin}`;
 });
 
+await step("Live updates are reachable at the API's address", async () => {
+  // Without a token the endpoint opens the connection and closes it with a
+  // policy code. Getting that far proves the three things a deployment gets
+  // wrong: the WebSocket upgrade reaches the API through whatever is in front
+  // of it, on the API's own address; and the API accepts this web app's origin.
+  const origin = new URL(WEB_URL).origin;
+  const url = `${API_URL.replace(/^http(s?)(?=:)/i, (_scheme, secure) => (secure ? "wss" : "ws"))}/ws/human`;
+  const outcome = await new Promise((resolve) => {
+    let opened = false;
+    const socket = new WebSocket(url, { headers: { Origin: origin } });
+    const timer = setTimeout(() => resolve({ opened, timedOut: true }), 8000);
+    socket.addEventListener("open", () => (opened = true));
+    socket.addEventListener("close", (event) => {
+      clearTimeout(timer);
+      resolve({ opened, code: event.code, reason: event.reason });
+    });
+    socket.addEventListener("error", () => undefined);
+  });
+
+  expect(outcome.opened, `could not open ${url} from ${origin}: the upgrade did not reach the API, or it refused this origin`);
+  expect(outcome.code === 1008, `expected the API to close the unauthenticated connection with code 1008, got ${outcome.code}`);
+  return `${url} answers (closed without a token, as it should)`;
+});
+
 await step("A person's public page is rendered with their data", async () => {
   const board = await apiData("/leaderboards/reputation?limit=5");
   const entries = Array.isArray(board) ? board : board?.entries ?? [];

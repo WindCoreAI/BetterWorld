@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { WS_BASE } from "../lib/wsUrl";
+
 interface UseWebSocketOptions {
   url?: string;
   enabled?: boolean;
@@ -18,7 +20,7 @@ const MAX_BACKOFF_MS = 30_000;
 
 export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketReturn {
   const {
-    url = `${process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:3001"}/ws/feed`,
+    url = `${WS_BASE}/ws/feed`,
     enabled = true,
   } = options;
 
