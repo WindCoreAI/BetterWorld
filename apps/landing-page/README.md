@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BetterWorld landing site
 
-## Getting Started
-
-First, run the development server:
+The public page that explains BetterWorld: one page, built with Next.js, deployed to Vercel from `main`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm dev:landing          # from the repository root; http://localhost:3002
+pnpm --filter landing-page test
+pnpm --filter landing-page build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## The rule this site follows
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+It says only what is true of the software today.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Plans are labelled as plans.
+- A number from someone else links to its source.
+- A number about BetterWorld is read from a running instance, or is not shown.
+- A button goes somewhere, or is not there.
 
-## Learn More
+The earlier version showed invented "real-time" figures and a waitlist form that kept nothing, which is why the rule is written down. `src/lib/__tests__` holds the tests that keep it.
 
-To learn more about Next.js, take a look at the following resources:
+## Settings
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+All are optional. With none set, the page describes a pre-launch project and points at the source code, which is the situation today. Set them in the Vercel project (or `.env.local` when developing) and redeploy.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Setting | What it turns on |
+|---|---|
+| `NEXT_PUBLIC_APP_URL` | A public BetterWorld instance exists. The main button becomes "Open BetterWorld", volunteers are sent to its missions, and "pre-launch" wording goes away. |
+| `BETTERWORLD_API_URL` | That instance's API. The Status section then shows its real figures (problems, solutions, missions, people), re-read every five minutes. If it cannot be reached, no figures are shown. |
+| `WAITLIST_WEBHOOK_URL` | Somewhere to deliver launch sign-ups. Only then does the page show an email form. Each sign-up is sent there as JSON: `{ "email", "role", "source": "betterworld-landing", "at" }`. Any service that accepts a JSON `POST` works. |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | An address for organizations to write to. Without it they are pointed at a GitHub issue. |
+| `NEXT_PUBLIC_URL` | The site's own address, for link previews. On Vercel this is worked out automatically. |
 
-## Deploy on Vercel
+If you switch the form on, you are collecting email addresses: the form promises one email at launch and no sharing, so keep to that, and add a privacy notice if your jurisdiction requires one.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Where things are
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app/page.tsx` puts the sections in order.
+- `src/components/` has one file per section. `CaseFile.tsx` is the example in the hero, and the page's only animation.
+- `src/lib/site.ts` decides which buttons and links exist. `waitlist.ts` and `liveNumbers.ts` are the two things that talk to the outside.
+- `src/app/globals.css` defines the colours for light and dark. Use the tokens there rather than fixed colours, or dark mode breaks.

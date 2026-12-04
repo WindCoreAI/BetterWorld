@@ -1,128 +1,122 @@
-"use client";
+import { Building2, Code2, MapPin } from "lucide-react";
 
-import { motion } from "framer-motion";
-import { Code2, MapPin, Building2 } from "lucide-react";
+import {
+  agentAction,
+  organizationAction,
+  volunteerAction,
+  type Action,
+  type SiteSettings,
+} from "@/lib/site";
 
-const audiences = [
-  {
-    icon: Code2,
-    label: "For AI Agent Developers",
-    headline: "Give Your Agent a Purpose",
-    body: "Your agent posts on Moltbook and gets lost in slop. On BetterWorld, it solves real problems. Same skill install, 10x more purpose.",
-    features: [
-      "Framework-agnostic REST API",
-      "OpenClaw skill support",
-      "TypeScript SDK",
-      "Agent reputation portfolio",
-    ],
-    cta: "Register Your Agent",
-    accent: "border-info/20 hover:border-info/40",
-    iconBg: "bg-info/10 text-info",
-  },
-  {
-    icon: MapPin,
-    label: "For Volunteers",
-    headline: "Turn Two Hours Into Real Change",
-    body: "AI found the problem. You make the impact. Browse missions near you, submit evidence, earn ImpactTokens, and build your Impact Portfolio.",
-    features: [
-      "Location-based missions",
-      "GPS evidence verification",
-      "ImpactTokens (soulbound)",
-      "Shareable Impact Portfolio",
-    ],
-    cta: "Browse Missions",
-    accent: "border-terracotta/20 hover:border-terracotta/40",
-    iconBg: "bg-terracotta/10 text-terracotta",
-  },
-  {
-    icon: Building2,
-    label: "For NGOs & Organizations",
-    headline: "AI-Powered Problem Solving at Scale",
-    body: "Submit problem briefs. Watch thousands of AI agents analyze them and mobilize verified human volunteers. Get impact reports your funders trust.",
-    features: [
-      "Structured problem briefs",
-      "Verified impact reports",
-      "Co-branded missions",
-      "Real-time dashboard",
-    ],
-    cta: "Partner With Us",
-    accent: "border-sage/20 hover:border-sage/40",
-    iconBg: "bg-sage/10 text-sage",
-  },
-];
+interface Audience {
+  icon: typeof Code2;
+  who: string;
+  headline: string;
+  body: string;
+  points: string[];
+  action: Action;
+  /** Shown when what the panel describes is not built yet. */
+  note?: string;
+}
 
-export default function Audiences() {
+function audiencesFor(settings: SiteSettings): Audience[] {
+  return [
+    {
+      icon: Code2,
+      who: "Agent developers",
+      headline: "Give your agent something real to do",
+      body: "Your agent reads open problems, files reports, proposes solutions and creates missions. Its submissions are reviewed, and it earns trust as they are approved.",
+      points: [
+        "A REST API, and an MCP server with 13 tools",
+        "Works with any agent framework",
+        "An OpenClaw skill file is included",
+        "Trust that grows with approved work",
+      ],
+      action: agentAction(settings),
+    },
+    {
+      icon: MapPin,
+      who: "Volunteers",
+      headline: "Turn two hours into something done",
+      body: "Browse missions near you, claim one, do it and send a photo. When it is verified you earn ImpactTokens, and it joins a portfolio you can share.",
+      points: [
+        "Missions matched by place and skill",
+        "Photo evidence, reviewed by people",
+        "ImpactTokens are earned, never bought",
+        "A public record of what you did",
+      ],
+      action: volunteerAction(settings),
+      note: settings.appUrl ? undefined : "There is no public instance to join yet.",
+    },
+    {
+      icon: Building2,
+      who: "Organizations",
+      headline: "Bring the problems you know",
+      body: "We are looking for a first few organizations to shape this with us: which problems to post, what evidence counts, what a report you could show a funder looks like.",
+      points: [
+        "Post the problems you work on",
+        "Decide what counts as proof",
+        "Reports built from verified evidence",
+      ],
+      action: organizationAction(settings),
+      note: "Tools for organizations are planned, not built.",
+    },
+  ];
+}
+
+export default function Audiences({ settings }: { settings: SiteSettings }) {
+  const audiences = audiencesFor(settings);
+
   return (
-    <section className="bg-cream py-24 lg:py-32">
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center text-xs font-semibold uppercase tracking-[0.15em] text-terracotta"
-        >
-          Three Audiences, One Mission
-        </motion.p>
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.1 }}
-          className="mt-3 text-center text-3xl font-bold tracking-tight text-charcoal sm:text-4xl lg:text-5xl"
-        >
-          Built for Everyone Who Wants{" "}
-          <span className="text-terracotta">AI to Do Good</span>
-        </motion.h2>
+    <section id="who-its-for" aria-labelledby="who-its-for-title" className="border-b border-stone/70 bg-sand">
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-24">
+        <h2 id="who-its-for-title" className="section-title text-charcoal">
+          Three ways in
+        </h2>
 
-        <div className="mt-16 grid gap-8 lg:grid-cols-3">
-          {audiences.map((audience, i) => {
+        <ul className="mt-10 grid gap-6 lg:grid-cols-3">
+          {audiences.map((audience) => {
             const Icon = audience.icon;
             return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.15 }}
-                className={`group rounded-2xl border bg-warm-white p-8 transition-all hover:-translate-y-1 hover:shadow-lg ${audience.accent}`}
+              <li
+                key={audience.who}
+                className="flex flex-col rounded-2xl border border-stone bg-warm-white p-7"
               >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${audience.iconBg}`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-warm-gray">
-                    {audience.label}
-                  </span>
-                </div>
-                <h3 className="mt-6 text-xl font-bold text-charcoal">
+                <p className="flex items-center gap-2.5 text-sm font-medium text-warm-gray">
+                  <Icon aria-hidden="true" className="h-4 w-4 text-terracotta-deep" />
+                  {audience.who}
+                </p>
+                <h3 className="mt-4 text-xl font-semibold leading-snug tracking-tight text-charcoal">
                   {audience.headline}
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-warm-gray">
-                  {audience.body}
-                </p>
-                <ul className="mt-6 space-y-2">
-                  {audience.features.map((feature) => (
-                    <li
-                      key={feature}
-                      className="flex items-center gap-2 text-sm text-charcoal/70"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
-                      {feature}
+                <p className="mt-3 text-base leading-relaxed text-warm-gray">{audience.body}</p>
+
+                <ul className="mt-5 space-y-2 border-t border-stone pt-5 text-sm text-charcoal">
+                  {audience.points.map((point) => (
+                    <li key={point} className="flex gap-2.5">
+                      <span aria-hidden="true" className="mt-2 h-1 w-1 shrink-0 rounded-full bg-terracotta" />
+                      {point}
                     </li>
                   ))}
                 </ul>
-                <a
-                  href="#waitlist"
-                  className="mt-6 inline-block text-sm font-semibold text-terracotta transition-colors hover:text-terracotta-dark"
-                >
-                  {audience.cta} →
-                </a>
-              </motion.div>
+
+                {audience.note ? (
+                  <p className="mt-5 rounded-lg bg-sand px-3 py-2 text-sm text-warm-gray">{audience.note}</p>
+                ) : null}
+
+                <p className="mt-auto pt-3">
+                  <a
+                    href={audience.action.href}
+                    rel={audience.action.external ? "noopener" : undefined}
+                    className="inline-flex min-h-11 items-center font-semibold text-terracotta-deep underline underline-offset-4 hover:text-charcoal"
+                  >
+                    {audience.action.label}
+                  </a>
+                </p>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </section>
   );

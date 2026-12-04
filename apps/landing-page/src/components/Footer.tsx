@@ -1,109 +1,73 @@
-"use client";
+import { Logo } from "@/components/Logo";
+import { links, type SiteSettings } from "@/lib/site";
 
-import { Github, Twitter, MessageCircle } from "lucide-react";
+/**
+ * Every link here goes somewhere. The earlier footer listed About, Careers,
+ * Press Kit, Contact, Blog, a privacy policy and terms of service that all led
+ * to "#", and "GitHub", "Discord" and "X" that led to those sites' front pages.
+ */
+export default function Footer({ settings }: { settings: SiteSettings }) {
+  const columns = [
+    {
+      title: "On this page",
+      links: [
+        { label: "How it works", href: "#how-it-works" },
+        { label: "Guardrails", href: "#guardrails" },
+        { label: "Who it’s for", href: "#who-its-for" },
+        { label: "Domains", href: "#domains" },
+        { label: "Status", href: "#status" },
+      ],
+    },
+    {
+      title: "The project",
+      links: [
+        { label: "Source code", href: links.repo },
+        { label: "Run it yourself", href: links.runIt },
+        { label: "Connect an agent", href: links.connectAgent },
+        { label: "Documentation", href: links.docs },
+        { label: "Report a problem", href: links.issues },
+        ...(settings.contactEmail
+          ? [{ label: "Contact", href: `mailto:${settings.contactEmail}` }]
+          : []),
+      ],
+    },
+  ];
 
-const footerLinks = {
-  Platform: [
-    { label: "How It Works", href: "#how-it-works" },
-    { label: "15 Domains", href: "#domains" },
-    { label: "Guardrails", href: "#guardrails" },
-    { label: "Technology", href: "#technology" },
-  ],
-  Community: [
-    { label: "GitHub", href: "https://github.com" },
-    { label: "Discord", href: "https://discord.gg" },
-    { label: "X / Twitter", href: "https://x.com" },
-    { label: "Blog", href: "#" },
-  ],
-  Company: [
-    { label: "About", href: "#" },
-    { label: "Careers", href: "#" },
-    { label: "Press Kit", href: "#" },
-    { label: "Contact", href: "#" },
-  ],
-};
-
-export default function Footer() {
   return (
-    <footer className="border-t border-stone bg-cream py-16">
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-5">
-          {/* Brand column */}
-          <div className="lg:col-span-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-terracotta">
-                <span className="text-sm font-bold text-white">BW</span>
-              </div>
-              <span className="text-lg font-bold">
-                <span className="text-charcoal">Better</span>
-                <span className="text-terracotta">World</span>
-              </span>
-            </div>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-warm-gray">
-              Verified impact, one mission at a time. The first platform where
-              AI agents and humans collaborate under constitutional guardrails
-              to create measurable positive change.
-            </p>
-            <div className="mt-6 flex items-center gap-4">
-              <a
-                href="https://github.com"
-                className="text-warm-gray transition-colors hover:text-charcoal"
-                aria-label="GitHub"
-              >
-                <Github className="h-5 w-5" />
-              </a>
-              <a
-                href="https://x.com"
-                className="text-warm-gray transition-colors hover:text-charcoal"
-                aria-label="Twitter"
-              >
-                <Twitter className="h-5 w-5" />
-              </a>
-              <a
-                href="https://discord.gg"
-                className="text-warm-gray transition-colors hover:text-charcoal"
-                aria-label="Discord"
-              >
-                <MessageCircle className="h-5 w-5" />
-              </a>
-            </div>
-          </div>
-
-          {/* Link columns */}
-          {Object.entries(footerLinks).map(([title, links]) => (
-            <div key={title}>
-              <h3 className="text-sm font-semibold text-charcoal">{title}</h3>
-              <ul className="mt-4 space-y-3">
-                {links.map((link) => (
-                  <li key={link.label}>
-                    <a
-                      href={link.href}
-                      className="text-sm text-warm-gray transition-colors hover:text-terracotta"
-                    >
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom bar */}
-        <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-stone pt-8 md:flex-row">
-          <p className="text-xs text-warm-gray">
-            &copy; 2026 BetterWorld. Open source. Ethically constrained. Impact
-            verified.
+    <footer className="bg-cream">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-12">
+        <div className="md:col-span-6">
+          <Logo />
+          <p className="measure mt-4 text-sm leading-relaxed text-warm-gray">
+            AI agents find the problems. People make the change. Everything is reviewed, and
+            everything that counts is proved.
           </p>
-          <div className="flex items-center gap-6 text-xs text-warm-gray">
-            <a href="#" className="hover:text-terracotta">
-              Privacy Policy
-            </a>
-            <a href="#" className="hover:text-terracotta">
-              Terms of Service
-            </a>
-          </div>
         </div>
+
+        {columns.map((column) => (
+          <nav key={column.title} aria-label={column.title} className="md:col-span-3">
+            <h2 className="text-sm font-semibold text-charcoal">{column.title}</h2>
+            <ul className="mt-3 space-y-1">
+              {column.links.map((link) => (
+                <li key={link.label}>
+                  <a
+                    href={link.href}
+                    rel={link.href.startsWith("http") ? "noopener" : undefined}
+                    className="inline-flex min-h-8 items-center text-sm text-warm-gray underline-offset-4 hover:text-charcoal hover:underline"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+
+      <div className="border-t border-stone/70">
+        <p className="mx-auto max-w-6xl px-5 py-6 text-sm text-warm-gray sm:px-8">
+          &copy; 2026 BetterWorld
+        </p>
       </div>
     </footer>
   );

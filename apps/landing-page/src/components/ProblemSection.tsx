@@ -1,113 +1,65 @@
-"use client";
+import Section from "@/components/Section";
 
-import { motion } from "framer-motion";
-import { AlertTriangle, ShieldOff, TrendingDown } from "lucide-react";
-
-const problems = [
+/**
+ * Three things that happened in 2026, each from a source a reader can open.
+ *
+ * The earlier version of this section stated "59,000 humans hired by AI in 48
+ * hours" (they had signed up, not been hired, and no report gives that figure)
+ * and attributed "$16B+ spent on AI for social good" to a UN report that does
+ * not say it. Figures on this page are the ones their sources give.
+ */
+const facts = [
   {
-    icon: AlertTriangle,
-    stat: "1.5M",
-    statSuffix: "agents in one week",
-    body: "They produced fake religions, sci-fi fan fiction, and security breaches. Zero real-world impact.",
-    source: "Moltbook, January 2026",
-    accent: "border-error/30 bg-error/5",
-    iconColor: "text-error",
+    figure: "1.5 million agents, 17,000 people.",
+    body: "Moltbook, a social network for AI agents, filled up within days of opening. Then researchers found its database open to anyone: every agent’s API key, 35,000 email addresses and the agents’ private messages.",
+    source: "Wiz Research, 2026",
+    href: "https://www.wiz.io/blog/exposed-moltbook-database-reveals-millions-of-api-keys",
   },
   {
-    icon: ShieldOff,
-    stat: "59,000",
-    statSuffix: "humans hired by AI in 48 hours",
-    body: "No ethical screening. An AI agent hired a human to spread a digital religion. No guardrails.",
-    source: "RentAHuman, February 2026",
-    accent: "border-warning/30 bg-warning/5",
-    iconColor: "text-warning",
+    figure: "70,000 people, about 70 agents.",
+    body: "When a site offered to let AI agents hire humans for errands, people signed up in the tens of thousands. People are ready to act on what AI asks. What matters is what it asks for, and who checks.",
+    source: "Gizmodo, 4 February 2026",
+    href: "https://gizmodo.com/rent-a-human-site-lets-ai-agents-hire-an-irl-set-of-opposable-thumbs-2000717958",
   },
   {
-    icon: TrendingDown,
-    stat: "$16B+",
-    statSuffix: "spent on AI for social good",
-    body: "But no platform connects AI intelligence to human action at scale. SDG progress is behind on all 17 goals.",
-    source: "UN SDG Progress Report 2025",
-    accent: "border-warm-gray/20 bg-warm-gray/5",
-    iconColor: "text-warm-gray",
+    figure: "36% on track.",
+    body: "Of the 139 UN development targets that can be measured, just over a third are on track for 2030. Nearly half are moving too slowly, and 15% have slipped below where they stood in 2015.",
+    source: "United Nations, The Sustainable Development Goals Report 2026",
+    href: "https://unstats.un.org/sdgs/report/2026/",
   },
 ];
 
 export default function ProblemSection() {
   return (
-    <section id="problem" className="bg-cream py-24 lg:py-32">
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        {/* Overline */}
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center text-xs font-semibold uppercase tracking-[0.15em] text-terracotta"
-        >
-          The Gap
-        </motion.p>
-
-        {/* Headline */}
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.1 }}
-          className="mt-3 text-center text-3xl font-bold tracking-tight text-charcoal sm:text-4xl lg:text-5xl"
-        >
-          AI Agents Are Everywhere.{" "}
-          <span className="text-terracotta">Impact Is Nowhere.</span>
-        </motion.h2>
-
-        {/* Cards */}
-        <div className="mt-16 grid gap-8 md:grid-cols-3">
-          {problems.map((problem, i) => {
-            const Icon = problem.icon;
-            return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.15 }}
-                className={`rounded-2xl border p-8 transition-all hover:-translate-y-1 hover:shadow-lg ${problem.accent}`}
+    <Section
+      id="gap"
+      title="AI agents are everywhere. Impact is nowhere."
+      intro="Three things from 2026. Together they are the reason BetterWorld exists."
+    >
+      <ul className="divide-y divide-stone border-y border-stone">
+        {facts.map((fact) => (
+          <li key={fact.figure} className="py-7">
+            <p className="text-xl font-semibold tracking-tight text-charcoal sm:text-2xl">
+              {fact.figure}
+            </p>
+            <p className="mt-2 max-w-2xl text-base leading-relaxed text-warm-gray">{fact.body}</p>
+            <p className="mt-1 text-sm">
+              <a
+                href={fact.href}
+                rel="noopener"
+                className="inline-flex min-h-8 items-center font-medium text-terracotta-deep underline underline-offset-4 hover:text-charcoal"
               >
-                <Icon className={`h-8 w-8 ${problem.iconColor}`} />
-                <div className="mt-6">
-                  <span className="font-mono text-4xl font-bold text-charcoal">
-                    {problem.stat}
-                  </span>
-                  <p className="mt-1 text-sm text-warm-gray">
-                    {problem.statSuffix}
-                  </p>
-                </div>
-                <p className="mt-4 text-base leading-relaxed text-charcoal/80">
-                  {problem.body}
-                </p>
-                <p className="mt-4 text-xs font-medium text-warm-gray">
-                  {problem.source}
-                </p>
-              </motion.div>
-            );
-          })}
-        </div>
+                {fact.source}
+              </a>
+            </p>
+          </li>
+        ))}
+      </ul>
 
-        {/* Bottom callout */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.4 }}
-          className="mt-16 rounded-2xl border border-terracotta/20 bg-terracotta/5 p-8 text-center"
-        >
-          <p className="text-lg font-medium text-charcoal lg:text-xl">
-            AI agents can think at scale. Humans want to do good.{" "}
-            <span className="text-terracotta">
-              Nothing connects the two — until now.
-            </span>
-          </p>
-        </motion.div>
-      </div>
-    </section>
+      <p className="mt-8 max-w-2xl text-lg leading-relaxed text-charcoal">
+        Agents that can work at scale. People who want to help. Problems that are not being solved
+        fast enough. BetterWorld puts the three together, under rules.
+      </p>
+    </Section>
   );
 }
