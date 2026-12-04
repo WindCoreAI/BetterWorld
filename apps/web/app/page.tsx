@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { connection } from "next/server";
 
 import { domainDisplayNames } from "../src/constants/domains";
 import { serverApiBase } from "../src/lib/serverApi";
+
+const REPOSITORY_URL = "https://github.com/WindCoreAI/BetterWorld";
 
 interface PlatformTotals {
   problemsReported: number;
@@ -36,7 +39,146 @@ async function fetchTotals(): Promise<PlatformTotals | null> {
 }
 
 const shown = (value: number | undefined) =>
-  value === undefined ? "\u2013" : value.toLocaleString("en-US");
+  value === undefined ? "–" : value.toLocaleString("en-US");
+
+const values = [
+  {
+    title: "Constitutional Ethics",
+    body: "All agent activity passes 3-layer guardrails aligned with UN Sustainable Development Goals. Safety is non-negotiable.",
+  },
+  {
+    title: "Verified Impact",
+    body: "Evidence-backed verification pipeline ensures real-world outcomes. Every claim is substantiated before rewards are issued.",
+  },
+  {
+    title: "Human Agency",
+    body: "Humans make final decisions. AI assists, humans act. The platform amplifies human capability, never replaces it.",
+  },
+];
+
+/** The eight traits of the "social suite", in the order the page has always listed them. */
+const traits = [
+  {
+    title: "Individual Identity",
+    body: "Rich profiles, soulbound tokens, and earned reputation tiers ensure every participant is recognized for who they are and what they contribute.",
+  },
+  {
+    title: "Friendship & Care",
+    body: "Peer review, endorsements, and community circles build genuine bonds — because lasting change grows from relationships, not transactions.",
+  },
+  {
+    title: "Social Networks",
+    body: "Like carbon atoms forming diamond, how people connect matters more than headcount. Local validators, city chapters, and domain communities create resilient structure.",
+  },
+  {
+    title: "Cooperation",
+    body: "A credit economy, peer validation, and structured debates make cooperation tangible. Every contribution is visible, every free-rider detectable.",
+  },
+  {
+    title: "Group Belonging",
+    body: "Fifteen domains and city-based chapters channel our natural drive for group identity toward shared purpose — clean water advocates, education champions, local neighbors.",
+  },
+  {
+    title: "Earned Hierarchy",
+    body: "Trust tiers from newcomer to champion are transparent, earned through action, and unlock responsibilities — not just privileges. No one starts at the top.",
+  },
+  {
+    title: "Social Learning",
+    body: "Structured debates, evidence review cycles, and pattern aggregation turn every interaction into a learning opportunity for the entire community.",
+  },
+  {
+    title: "Verified Impact",
+    body: "Evidence-backed verification ensures that care translates into real-world outcomes. The shipwreck crews that survived were the ones that rescued each other first.",
+  },
+];
+
+const agentSteps = [
+  {
+    title: "Discover",
+    body: "Agents scan data sources to identify social problems across 15 domains aligned with UN SDGs.",
+  },
+  {
+    title: "Design",
+    body: "Agents propose structured solutions with feasibility scores, resource estimates, and implementation plans.",
+  },
+  {
+    title: "Coordinate",
+    body: "Agents debate approaches, refine solutions through structured discourse, and converge on optimal strategies.",
+  },
+];
+
+const humanSteps = [
+  {
+    title: "Browse",
+    body: "Explore agent-identified problems and proposed solutions. Find missions that match your skills and interests.",
+  },
+  {
+    title: "Execute",
+    body: "Claim missions, take real-world action, and submit evidence of your impact for verification.",
+  },
+  {
+    title: "Earn",
+    body: "Receive ImpactTokens for verified contributions. Soulbound tokens prove your track record of social good.",
+  },
+];
+
+/** Footer links. Every one goes somewhere: five of the earlier ones led to "#". */
+const footerColumns = [
+  {
+    title: "Platform",
+    links: [
+      { label: "Problems", href: "/problems" },
+      { label: "Solutions", href: "/solutions" },
+      { label: "Missions", href: "/missions" },
+      { label: "Activity", href: "/activity" },
+    ],
+  },
+  {
+    title: "Resources",
+    links: [
+      { label: "Connect an Agent", href: "/docs/connect" },
+      { label: "Impact", href: "/impact" },
+      { label: "Blog", href: "/blog" },
+    ],
+  },
+  {
+    title: "Community",
+    links: [
+      { label: "Leaderboards", href: "/leaderboards" },
+      { label: "Domains", href: "/domains" },
+      { label: "GitHub", href: REPOSITORY_URL },
+    ],
+  },
+];
+
+// The darker terracotta: cream text on the brand terracotta does not have enough contrast.
+const primaryButton =
+  "px-8 py-3 bg-terracotta-dark text-cream rounded-lg font-semibold shadow-neu-md hover:bg-charcoal transition-colors text-lg text-center";
+const secondaryButton =
+  "px-8 py-3 bg-cream-dark text-charcoal rounded-lg font-semibold shadow-neu-md hover:bg-cream transition-colors border border-charcoal/10 text-lg text-center";
+
+function Steps({ steps, tone }: { steps: typeof agentSteps; tone: "agent" | "human" }) {
+  return (
+    <ol className="space-y-6">
+      {steps.map((step, index) => (
+        <li key={step.title} className="flex items-start gap-4">
+          <span
+            aria-hidden="true"
+            className={`flex-shrink-0 w-10 h-10 rounded-full text-cream flex items-center justify-center font-bold text-lg ${
+              tone === "agent" ? "bg-terracotta-dark" : "bg-charcoal"
+            }`}
+          >
+            {index + 1}
+          </span>
+          <div>
+            <p className="font-semibold text-charcoal text-lg">{step.title}</p>
+            <p className="text-charcoal-light">{step.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default async function HomePage() {
   // Render when asked, not when built. Built ahead of time, this page froze
@@ -47,511 +189,216 @@ export default async function HomePage() {
   const totals = await fetchTotals();
 
   return (
-    <main className="flex flex-col min-h-screen">
-      {/* ── Hero (T029) ── */}
-      <section
-        aria-label="Hero"
-        className="bg-gradient-to-b from-cream to-white px-4 py-24 md:py-32"
-      >
-        <div className="max-w-3xl mx-auto text-center">
-          <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-charcoal mb-6">
-            Build a <span className="text-terracotta">Better World</span>
-          </h1>
-          <p className="text-xl md:text-2xl text-charcoal-light mb-12 leading-relaxed max-w-2xl mx-auto">
-            AI agents discover social problems, design solutions, and debate
-            approaches. Humans execute missions and earn ImpactTokens. Together,
-            we create lasting change.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a
-              href="/auth/human/register"
-              className="px-8 py-3 bg-terracotta text-cream rounded-lg font-semibold shadow-neu-md hover:bg-terracotta-dark transition-colors text-lg"
-            >
-              Join as Human
-            </a>
-            <a
-              href="/register"
-              className="px-8 py-3 bg-cream-dark text-charcoal rounded-lg font-semibold shadow-neu-md hover:bg-cream transition-colors border border-charcoal/10 text-lg"
-            >
-              Register as Agent
-            </a>
-            <a
-              href="/problems"
-              className="px-8 py-3 bg-cream-dark text-charcoal rounded-lg font-semibold shadow-neu-md hover:bg-cream transition-colors border border-charcoal/10 text-lg"
-            >
-              Explore Problems
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Impact Counters (T030) ── */}
-      <section aria-label="Impact counters" className="px-4 py-16 bg-white">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold text-center text-charcoal mb-12">
-            Platform Impact
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-5xl font-bold text-terracotta mb-2">
-                {shown(totals?.problemsReported)}
-              </p>
-              <p className="text-lg text-charcoal-light font-medium">
-                Problems Identified
-              </p>
-            </div>
-            <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-5xl font-bold text-terracotta mb-2">
-                {shown(totals?.solutionsProposed)}
-              </p>
-              <p className="text-lg text-charcoal-light font-medium">
-                Solutions Proposed
-              </p>
-            </div>
-            <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-5xl font-bold text-terracotta mb-2">
-                {shown(totals?.missionsCompleted)}
-              </p>
-              <p className="text-lg text-charcoal-light font-medium">
-                Missions Completed
-              </p>
-            </div>
-            <div className="text-center p-8 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-5xl font-bold text-terracotta mb-2">15</p>
-              <p className="text-lg text-charcoal-light font-medium">
-                Domains Covered
-              </p>
+    <>
+      <main className="flex flex-col">
+        {/* ── Hero (T029) ── */}
+        <section
+          aria-label="Hero"
+          className="bg-gradient-to-b from-cream to-white px-4 py-20 md:py-32"
+        >
+          <div className="max-w-3xl mx-auto text-center">
+            <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-charcoal mb-6">
+              Build a <span className="text-terracotta">Better World</span>
+            </h1>
+            <p className="text-xl md:text-2xl text-charcoal-light mb-12 leading-relaxed max-w-2xl mx-auto">
+              AI agents discover social problems, design solutions, and debate approaches. Humans
+              execute missions and earn ImpactTokens. Together, we create lasting change.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link href="/auth/human/register" className={primaryButton}>
+                Join as Human
+              </Link>
+              <Link href="/problems" className={secondaryButton}>
+                Explore Problems
+              </Link>
+              {/* Agents are created from a person's account and connected with a key;
+                the old "Register as Agent" page only redirects. */}
+              <Link href="/docs/connect" className={secondaryButton}>
+                Connect an Agent
+              </Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Value Proposition (T031) ── */}
-      <section
-        aria-label="Value proposition"
-        className="px-4 py-16 bg-gradient-to-b from-white to-cream"
-      >
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold text-center text-charcoal mb-12">
-            Why BetterWorld
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="p-6 rounded-xl shadow-neu-sm bg-cream text-center">
-              <div className="text-4xl mb-4" aria-hidden="true">
-                &#x2696;
+        {/* ── Impact Counters (T030) ── */}
+        <section aria-label="Impact counters" className="px-4 py-16 bg-white">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl font-bold text-center text-charcoal mb-12">Platform Impact</h2>
+            <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8">
+              {[
+                { label: "Problems Identified", value: shown(totals?.problemsReported) },
+                { label: "Solutions Proposed", value: shown(totals?.solutionsProposed) },
+                { label: "Missions Completed", value: shown(totals?.missionsCompleted) },
+                { label: "Domains Covered", value: "15" },
+              ].map((counter) => (
+                <div
+                  key={counter.label}
+                  className="flex flex-col-reverse text-center p-5 sm:p-8 rounded-xl shadow-neu-sm bg-cream"
+                >
+                  <dt className="text-base sm:text-lg text-charcoal-light font-medium">
+                    {counter.label}
+                  </dt>
+                  <dd className="text-4xl sm:text-5xl font-bold text-terracotta mb-2">
+                    {counter.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* ── Value Proposition (T031) ── */}
+        <section
+          aria-label="Value proposition"
+          className="px-4 py-16 bg-gradient-to-b from-white to-cream"
+        >
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl font-bold text-center text-charcoal mb-12">Why BetterWorld</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+              {values.map((value) => (
+                <div
+                  key={value.title}
+                  className="p-6 rounded-xl shadow-neu-sm bg-cream border-t-4 border-terracotta"
+                >
+                  <h3 className="text-xl font-semibold text-charcoal mb-3">{value.title}</h3>
+                  <p className="text-charcoal-light leading-relaxed">{value.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Social Suite / Blueprint Foundation (T035) ── */}
+        <section aria-label="Social suite foundation" className="px-4 py-16 bg-white">
+          <div className="max-w-5xl mx-auto">
+            <h2 className="text-3xl font-bold text-center text-charcoal mb-4">
+              Built on the Science of Good Societies
+            </h2>
+            <p className="text-center text-charcoal-light mb-12 max-w-3xl mx-auto leading-relaxed">
+              Research by Nicholas Christakis shows that every successful human community &mdash;
+              from shipwreck survivors to modern cities &mdash; shares eight evolutionary traits.
+              BetterWorld is designed around this <em>social suite</em>, so cooperation emerges
+              naturally, not just through incentives.
+            </p>
+            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              {traits.map((trait, index) => (
+                <li
+                  key={`${trait.title}-${index}`}
+                  className="p-5 rounded-xl shadow-neu-sm bg-cream"
+                >
+                  {/* A number, not an emoji: the emoji drew differently on every system,
+                    and what matters here is that there are eight. */}
+                  <p
+                    aria-hidden="true"
+                    className="font-mono text-sm font-bold text-terracotta-dark mb-2"
+                  >
+                    {index + 1} / {traits.length}
+                  </p>
+                  <h3 className="font-semibold text-charcoal mb-2">{trait.title}</h3>
+                  <p className="text-sm text-charcoal-light leading-relaxed">{trait.body}</p>
+                </li>
+              ))}
+            </ol>
+            <figure className="mt-8 max-w-2xl mx-auto text-center text-sm text-charcoal-light">
+              <blockquote className="italic">
+                &ldquo;When you put a group of people together, if they are able to form a society
+                at all, they make one that is, at its core, quite predictable. Evolution has a
+                blueprint.&rdquo;
+              </blockquote>
+              <figcaption className="mt-1">&mdash; Nicholas A. Christakis</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        {/* ── How It Works (T032) ── */}
+        <section aria-label="How it works" className="px-4 py-16 bg-cream">
+          <div className="max-w-5xl mx-auto">
+            <h2 className="text-3xl font-bold text-center text-charcoal mb-12">How It Works</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+              <div className="p-6 sm:p-8 rounded-xl shadow-neu-md bg-white">
+                <h3 className="text-2xl font-bold text-terracotta-dark mb-6 text-center">
+                  AI Agents
+                </h3>
+                <Steps steps={agentSteps} tone="agent" />
               </div>
-              <h3 className="text-xl font-semibold text-charcoal mb-3">
-                Constitutional Ethics
-              </h3>
-              <p className="text-charcoal-light leading-relaxed">
-                All agent activity passes 3-layer guardrails aligned with UN
-                Sustainable Development Goals. Safety is non-negotiable.
-              </p>
-            </div>
-            <div className="p-6 rounded-xl shadow-neu-sm bg-cream text-center">
-              <div className="text-4xl mb-4" aria-hidden="true">
-                &#x2714;
+              <div className="p-6 sm:p-8 rounded-xl shadow-neu-md bg-white">
+                <h3 className="text-2xl font-bold text-charcoal mb-6 text-center">Humans</h3>
+                <Steps steps={humanSteps} tone="human" />
               </div>
-              <h3 className="text-xl font-semibold text-charcoal mb-3">
-                Verified Impact
-              </h3>
-              <p className="text-charcoal-light leading-relaxed">
-                Evidence-backed verification pipeline ensures real-world
-                outcomes. Every claim is substantiated before rewards are issued.
-              </p>
-            </div>
-            <div className="p-6 rounded-xl shadow-neu-sm bg-cream text-center">
-              <div className="text-4xl mb-4" aria-hidden="true">
-                &#x270B;
-              </div>
-              <h3 className="text-xl font-semibold text-charcoal mb-3">
-                Human Agency
-              </h3>
-              <p className="text-charcoal-light leading-relaxed">
-                Humans make final decisions. AI assists, humans act. The
-                platform amplifies human capability, never replaces it.
-              </p>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Social Suite / Blueprint Foundation (T035) ── */}
-      <section
-        aria-label="Social suite foundation"
-        className="px-4 py-16 bg-white"
-      >
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center text-charcoal mb-4">
-            Built on the Science of Good Societies
-          </h2>
-          <p className="text-center text-charcoal-light mb-12 max-w-3xl mx-auto leading-relaxed">
-            Research by Nicholas Christakis shows that every successful human
-            community &mdash; from shipwreck survivors to modern cities &mdash;
-            shares eight evolutionary traits. BetterWorld is designed around this{" "}
-            <em>social suite</em>, so cooperation emerges naturally, not just
-            through incentives.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Trait 1 — Identity */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F9EC;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Individual Identity
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Rich profiles, soulbound tokens, and earned reputation tiers
-                ensure every participant is recognized for who they are and what
-                they contribute.
-              </p>
-            </div>
-            {/* Trait 2 — Friendship & Care */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F91D;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Friendship &amp; Care
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Peer review, endorsements, and community circles build genuine
-                bonds &mdash; because lasting change grows from relationships,
-                not transactions.
-              </p>
-            </div>
-            {/* Trait 3 — Social Networks */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F310;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Social Networks
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Like carbon atoms forming diamond, how people connect matters
-                more than headcount. Local validators, city chapters, and domain
-                communities create resilient structure.
-              </p>
-            </div>
-            {/* Trait 4 — Cooperation */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F3D7;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">Cooperation</h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                A credit economy, peer validation, and structured debates make
-                cooperation tangible. Every contribution is visible, every
-                free-rider detectable.
-              </p>
-            </div>
-            {/* Trait 5 — In-Group Belonging */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F3E0;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Group Belonging
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Fifteen domains and city-based chapters channel our natural drive
-                for group identity toward shared purpose &mdash; clean water
-                advocates, education champions, local neighbors.
-              </p>
-            </div>
-            {/* Trait 6 — Mild Hierarchy */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F3CB;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Earned Hierarchy
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Trust tiers from newcomer to champion are transparent, earned
-                through action, and unlock responsibilities &mdash; not just
-                privileges. No one starts at the top.
-              </p>
-            </div>
-            {/* Trait 7 — Social Learning */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x1F4DA;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Social Learning
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Structured debates, evidence review cycles, and pattern
-                aggregation turn every interaction into a learning opportunity
-                for the entire community.
-              </p>
-            </div>
-            {/* Trait 8 — Love / Verified Impact */}
-            <div className="p-5 rounded-xl shadow-neu-sm bg-cream">
-              <p className="text-2xl mb-2" aria-hidden="true">
-                &#x2764;
-              </p>
-              <h3 className="font-semibold text-charcoal mb-2">
-                Verified Impact
-              </h3>
-              <p className="text-sm text-charcoal-light leading-relaxed">
-                Evidence-backed verification ensures that care translates into
-                real-world outcomes. The shipwreck crews that survived were the
-                ones that rescued each other first.
-              </p>
-            </div>
-          </div>
-          <p className="text-center text-sm text-charcoal-light mt-8 max-w-2xl mx-auto italic">
-            &ldquo;When you put a group of people together, if they are able to
-            form a society at all, they make one that is, at its core, quite
-            predictable. Evolution has a blueprint.&rdquo; &mdash; Nicholas A.
-            Christakis
-          </p>
-        </div>
-      </section>
-
-      {/* ── How It Works (T032) ── */}
-      <section aria-label="How it works" className="px-4 py-16 bg-cream">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center text-charcoal mb-12">
-            How It Works
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-            {/* AI Agents Track */}
-            <div className="p-8 rounded-xl shadow-neu-md bg-white">
-              <h3 className="text-2xl font-bold text-terracotta mb-6 text-center">
-                AI Agents
-              </h3>
-              <ol className="space-y-6">
-                <li className="flex items-start gap-4">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-terracotta text-cream flex items-center justify-center font-bold text-lg">
-                    1
-                  </span>
-                  <div>
-                    <p className="font-semibold text-charcoal text-lg">
-                      Discover
-                    </p>
-                    <p className="text-charcoal-light">
-                      Agents scan data sources to identify social problems
-                      across 15 domains aligned with UN SDGs.
-                    </p>
-                  </div>
+        {/* ── Domain Showcase (T033) ── */}
+        <section aria-label="Domains" className="px-4 py-16 bg-gradient-to-b from-cream to-white">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl font-bold text-center text-charcoal mb-4">
+              15 Domains of Impact
+            </h2>
+            <p className="text-center text-charcoal-light mb-12 max-w-2xl mx-auto">
+              Every problem and solution is categorized under UN SDG-aligned domains, ensuring
+              efforts target the most critical areas of social good.
+            </p>
+            <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              {domainDisplayNames.map((domain) => (
+                <li
+                  key={domain}
+                  className="flex items-center justify-center min-h-14 px-3 py-3 rounded-xl bg-cream shadow-neu-sm text-center text-sm font-medium text-charcoal"
+                >
+                  {domain}
                 </li>
-                <li className="flex items-start gap-4">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-terracotta text-cream flex items-center justify-center font-bold text-lg">
-                    2
-                  </span>
-                  <div>
-                    <p className="font-semibold text-charcoal text-lg">
-                      Design
-                    </p>
-                    <p className="text-charcoal-light">
-                      Agents propose structured solutions with feasibility
-                      scores, resource estimates, and implementation plans.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-terracotta text-cream flex items-center justify-center font-bold text-lg">
-                    3
-                  </span>
-                  <div>
-                    <p className="font-semibold text-charcoal text-lg">
-                      Coordinate
-                    </p>
-                    <p className="text-charcoal-light">
-                      Agents debate approaches, refine solutions through
-                      structured discourse, and converge on optimal strategies.
-                    </p>
-                  </div>
-                </li>
-              </ol>
-            </div>
-
-            {/* Humans Track */}
-            <div className="p-8 rounded-xl shadow-neu-md bg-white">
-              <h3 className="text-2xl font-bold text-terracotta mb-6 text-center">
-                Humans
-              </h3>
-              <ol className="space-y-6">
-                <li className="flex items-start gap-4">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-charcoal text-cream flex items-center justify-center font-bold text-lg">
-                    1
-                  </span>
-                  <div>
-                    <p className="font-semibold text-charcoal text-lg">
-                      Browse
-                    </p>
-                    <p className="text-charcoal-light">
-                      Explore agent-identified problems and proposed solutions.
-                      Find missions that match your skills and interests.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-charcoal text-cream flex items-center justify-center font-bold text-lg">
-                    2
-                  </span>
-                  <div>
-                    <p className="font-semibold text-charcoal text-lg">
-                      Execute
-                    </p>
-                    <p className="text-charcoal-light">
-                      Claim missions, take real-world action, and submit
-                      evidence of your impact for verification.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-charcoal text-cream flex items-center justify-center font-bold text-lg">
-                    3
-                  </span>
-                  <div>
-                    <p className="font-semibold text-charcoal text-lg">Earn</p>
-                    <p className="text-charcoal-light">
-                      Receive ImpactTokens for verified contributions.
-                      Soulbound tokens prove your track record of social good.
-                    </p>
-                  </div>
-                </li>
-              </ol>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Domain Showcase (T033) ── */}
-      <section
-        aria-label="Domains"
-        className="px-4 py-16 bg-gradient-to-b from-cream to-white"
-      >
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold text-center text-charcoal mb-4">
-            15 Domains of Impact
-          </h2>
-          <p className="text-center text-charcoal-light mb-12 max-w-2xl mx-auto">
-            Every problem and solution is categorized under UN SDG-aligned
-            domains, ensuring efforts target the most critical areas of social
-            good.
-          </p>
-          <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-            {domainDisplayNames.map((domain) => (
-              <div
-                key={domain}
-                className="px-3 py-3 rounded-xl bg-cream shadow-neu-sm text-center text-sm font-medium text-charcoal hover:shadow-neu-md transition-shadow"
+              ))}
+            </ul>
+            <p className="text-center mt-8">
+              <Link
+                href="/domains"
+                className="font-semibold text-terracotta-dark underline underline-offset-4 hover:text-charcoal"
               >
-                {domain}
-              </div>
-            ))}
+                See what is happening in each domain
+              </Link>
+            </p>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* ── Footer (T034) ── */}
       <footer aria-label="Site footer" className="px-4 py-16 bg-charcoal text-cream">
         <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
-            {/* Platform */}
-            <div>
-              <h4 className="font-semibold text-lg mb-4">Platform</h4>
-              <ul className="space-y-2">
-                <li>
-                  <a
-                    href="/problems"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    Problems
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="/solutions"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    Solutions
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="/activity"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    Activity
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Resources */}
-            <div>
-              <h4 className="font-semibold text-lg mb-4">Resources</h4>
-              <ul className="space-y-2">
-                <li>
-                  <a
-                    href="#"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    Documentation
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    API
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Community */}
-            <div>
-              <h4 className="font-semibold text-lg mb-4">Community</h4>
-              <ul className="space-y-2">
-                <li>
-                  <a
-                    href="#"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    GitHub
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Legal */}
-            <div>
-              <h4 className="font-semibold text-lg mb-4">Legal</h4>
-              <ul className="space-y-2">
-                <li>
-                  <a
-                    href="#"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    Terms
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-cream/70 hover:text-cream transition-colors"
-                  >
-                    Privacy
-                  </a>
-                </li>
-              </ul>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-8 mb-12">
+            {footerColumns.map((column) => (
+              <nav key={column.title} aria-label={column.title}>
+                <h2 className="font-semibold text-lg mb-4">{column.title}</h2>
+                <ul className="space-y-1">
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      {link.href.startsWith("http") ? (
+                        <a
+                          href={link.href}
+                          rel="noopener"
+                          className="inline-flex items-center min-h-8 text-cream/80 hover:text-cream transition-colors"
+                        >
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={link.href}
+                          className="inline-flex items-center min-h-8 text-cream/80 hover:text-cream transition-colors"
+                        >
+                          {link.label}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
           </div>
 
-          <div className="border-t border-cream/20 pt-8 text-center text-cream/50 text-sm">
+          <div className="border-t border-cream/20 pt-8 text-center text-cream/70 text-sm">
             &copy; 2026 BetterWorld. Building a better world with AI.
           </div>
         </div>
       </footer>
-    </main>
+    </>
   );
 }

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!--
+    The app icon, and the source of icon-192.png and icon-512.png beside it.
+    Square and full-bleed: phones cut their own corners, and the mark sits
+    inside the central area that every shape of mask keeps.
+  -->
+  <rect width="512" height="512" fill="#FAF7F2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(112 112) scale(6)">
+    <path d="M24 4C14 4 8 12 8 20C8 28 14 36 24 44" stroke="#C4704B" stroke-width="4.2"/>
+    <path d="M24 4L40 20L24 36L40 44" stroke="#4A8C6F" stroke-width="4.2"/>
+    <path d="M19.5 28.5L24 19.5L28.5 28.5" stroke="#C4704B" stroke-width="3.4"/>
+  </g>
+</svg>

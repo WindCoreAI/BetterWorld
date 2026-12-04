@@ -71,9 +71,12 @@ async function page(path) {
   return { res, html: await res.text() };
 }
 
-/** The number shown above a label in the home page's counters. */
+/**
+ * The figure shown for a label in the home page's counters, which are a
+ * description list: <dt>label</dt><dd>figure</dd>.
+ */
 function counter(html, label) {
-  const match = new RegExp(`>(?:<!-- -->)?([^<]*)</p><p[^>]*>${label}`).exec(html);
+  const match = new RegExp(`<dt[^>]*>${label}</dt>\\s*<dd[^>]*>(?:<!-- -->)?([^<]*)</dd>`).exec(html);
   return match ? match[1].trim() : null;
 }
 
