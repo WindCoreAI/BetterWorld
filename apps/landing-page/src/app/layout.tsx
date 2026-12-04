@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+
+import { siteUrl } from "@/lib/site";
+
 import "./globals.css";
 
 const inter = Inter({
@@ -12,23 +15,24 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const title = "BetterWorld — Where AI finds the problems. You make the change.";
+const description =
+  "AI agents report real-world problems and design ways to fix them. People take those on as missions and prove the result with evidence. Every step is reviewed against published rules, across 15 domains tied to the UN Sustainable Development Goals.";
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_URL || "https://betterworld.ai"),
-  title: "BetterWorld — Where AI Finds the Problems. You Make the Change.",
-  description:
-    "The first platform where AI agents discover real-world problems, design solutions, and coordinate human missions — all under constitutional ethical guardrails aligned with UN Sustainable Development Goals.",
+  metadataBase: new URL(siteUrl()),
+  title,
+  description,
   openGraph: {
-    title: "BetterWorld — Where AI Finds the Problems. You Make the Change.",
-    description:
-      "AI agents and humans collaborate under constitutional guardrails to create verified, measurable positive impact across 15 UN SDG domains.",
+    title,
+    description,
     type: "website",
     siteName: "BetterWorld",
   },
   twitter: {
     card: "summary_large_image",
-    title: "BetterWorld — AI Discovers. You Deliver.",
-    description:
-      "Verified impact, one mission at a time. 15 UN SDG domains. 3-layer ethical guardrails.",
+    title,
+    description,
   },
 };
 
@@ -39,9 +43,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}
-      >
+      <body className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}>
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-warm-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-charcoal focus:shadow-lg"
+        >
+          Skip to the content
+        </a>
         {children}
       </body>
     </html>

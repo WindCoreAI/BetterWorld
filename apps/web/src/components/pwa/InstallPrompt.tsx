@@ -61,22 +61,22 @@ export function InstallPrompt() {
       <div
         role="region"
         aria-label="Install BetterWorld"
-        className="fixed bottom-4 left-4 right-4 bg-emerald-600 text-white p-4 rounded-lg shadow-lg flex items-center justify-between z-50 md:left-auto md:right-4 md:w-96"
+        className="fixed bottom-4 left-4 right-4 bg-charcoal text-cream p-4 rounded-xl shadow-lg flex items-center justify-between gap-3 z-50 md:left-auto md:right-4 md:w-96"
       >
         <div>
           <p className="font-semibold">Install BetterWorld</p>
-          <p className="text-sm text-emerald-100">Add to home screen for quick access</p>
+          <p className="text-sm text-cream/80">Add to home screen for quick access</p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={handleLater}
-            className="text-sm text-emerald-200 hover:text-white px-2 py-1"
+            className="min-h-9 rounded-lg px-3 text-sm text-cream/80 hover:text-cream"
           >
             Later
           </button>
           <button
             onClick={handleInstall}
-            className="bg-white text-emerald-600 px-3 py-1 rounded text-sm font-medium hover:bg-emerald-50"
+            className="min-h-9 rounded-lg bg-cream px-4 text-sm font-semibold text-charcoal hover:bg-white"
           >
             Install
           </button>

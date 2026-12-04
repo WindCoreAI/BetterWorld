@@ -1,105 +1,189 @@
 @import "tailwindcss";
 
+/*
+ * BetterWorld brand: warm paper, charcoal ink, terracotta.
+ *
+ * Every colour is defined for both schemes. The earlier dark scheme redefined
+ * the backgrounds but not the text colour, so on a dark system every heading
+ * was charcoal on near-black and could not be read.
+ *
+ * Two terracottas on purpose. The brand one is for large type and graphics;
+ * it does not have enough contrast for small text or for white button labels,
+ * so those use the deeper one.
+ */
 :root {
-  --background: #FAF7F2;
-  --foreground: #2D2A26;
-  --terracotta: #C4704B;
-  --terracotta-dark: #A85A38;
-  --terracotta-light: #E8A88A;
-  --cream: #FAF7F2;
-  --warm-white: #FEFCF9;
-  --charcoal: #2D2A26;
-  --warm-gray: #6B6560;
-  --stone: #D9D2CA;
-  --sage: #4A8C6F;
-  --sage-dark: #3A7058;
-  --success: #3D8B5E;
-  --warning: #C4922A;
-  --error: #C45044;
-  --info: #4A7FB5;
-}
+  --cream: #faf7f2; /* page */
+  --warm-white: #fefcf9; /* raised surfaces */
+  --sand: #f3ede4; /* quiet bands and insets */
+  --charcoal: #2d2a26; /* text */
+  --warm-gray: #6b6560; /* secondary text */
+  --stone: #d9d2ca; /* lines */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-terracotta: var(--terracotta);
-  --color-terracotta-dark: var(--terracotta-dark);
-  --color-terracotta-light: var(--terracotta-light);
-  --color-cream: var(--cream);
-  --color-warm-white: var(--warm-white);
-  --color-charcoal: var(--charcoal);
-  --color-warm-gray: var(--warm-gray);
-  --color-stone: var(--stone);
-  --color-sage: var(--sage);
-  --color-sage-dark: var(--sage-dark);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-error: var(--error);
-  --color-info: var(--info);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-jetbrains-mono);
+  --terracotta: #c4704b; /* brand accent: large type, graphics */
+  --terracotta-deep: #a2552f; /* small accent text, links */
+  --terracotta-wash: #f6e7de;
+
+  --sage: #3a7058; /* means one thing: verified */
+  --sage-wash: #e4f0ea;
+  --danger: #a8402f; /* means one thing: never allowed */
+  --danger-wash: #f8e6e2;
+
+  /* The dark band and the buttons keep their colours in both schemes. */
+  --ink: #23211e;
+  --on-ink: #f4efe8;
+  --on-ink-muted: #b9b1a7;
+  --on-ink-line: #45413b;
+  --button: #a2552f;
+  --button-hover: #8a4626;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1A1B1E;
-    --foreground: #E8E4DF;
-    --warm-white: #242528;
-    --cream: #1A1B1E;
-    --stone: #3A3B3F;
-    --warm-gray: #9C958E;
-    --terracotta: #D4845F;
-    --terracotta-dark: #E89A74;
-    --terracotta-light: #A85A38;
+    --cream: #1b1a18;
+    --warm-white: #24221f;
+    --sand: #201e1c;
+    --charcoal: #efeae3;
+    --warm-gray: #a8a096;
+    --stone: #3b3833;
+
+    --terracotta: #e0906a;
+    --terracotta-deep: #e69b78;
+    --terracotta-wash: #37271f;
+
+    --sage: #86c5a6;
+    --sage-wash: #1e2e27;
+    --danger: #ec9584;
+    --danger-wash: #38211d;
+
+    --ink: #121110;
+    --on-ink-line: #37332e;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@theme inline {
+  --color-cream: var(--cream);
+  --color-warm-white: var(--warm-white);
+  --color-sand: var(--sand);
+  --color-charcoal: var(--charcoal);
+  --color-warm-gray: var(--warm-gray);
+  --color-stone: var(--stone);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-deep: var(--terracotta-deep);
+  --color-terracotta-wash: var(--terracotta-wash);
+  --color-sage: var(--sage);
+  --color-sage-wash: var(--sage-wash);
+  --color-danger: var(--danger);
+  --color-danger-wash: var(--danger-wash);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-muted: var(--on-ink-muted);
+  --color-on-ink-line: var(--on-ink-line);
+  --color-button: var(--button);
+  --color-button-hover: var(--button-hover);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 html {
-  scroll-behavior: smooth;
+  /* Anchored sections must clear the sticky header. */
+  scroll-padding-top: 5rem;
+  color-scheme: light dark;
 }
 
-@keyframes gradient-shift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+body {
+  background: var(--cream);
+  color: var(--charcoal);
+  text-rendering: optimizeLegibility;
 }
 
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+/* One visible focus style everywhere, for people using a keyboard. */
+:focus-visible {
+  outline: 2px solid var(--terracotta-deep);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
+.on-ink :focus-visible {
+  outline-color: var(--on-ink);
 }
 
-@keyframes count-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Headings: Inter set tight, sentence case. */
+.display {
+  font-size: clamp(2.375rem, 4.6vw + 1rem, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 700;
 }
 
-.animate-gradient {
-  background-size: 200% 200%;
-  animation: gradient-shift 20s ease infinite;
+/* Each sentence of the headline breaks into lines of even length. */
+.display > span {
+  text-wrap: balance;
 }
 
-.animate-float {
-  animation: float 6s ease-in-out infinite;
+.section-title {
+  font-size: clamp(1.625rem, 1.5vw + 1rem, 2.125rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  text-wrap: balance;
 }
 
-.animate-pulse-subtle {
-  animation: pulse-subtle 3s ease-in-out infinite;
+/* Body copy never runs wider than a comfortable line. */
+.measure {
+  max-width: 34rem;
+}
+
+/*
+ * The page has one piece of motion: the example in the hero is filed one entry
+ * at a time, once, when the page loads. Nothing else moves on its own.
+ */
+@keyframes file-entry {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes press-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-3deg) scale(1.3);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-3deg) scale(1);
+  }
+}
+
+/*
+ * "both" holds each element in its starting state until its turn and leaves it
+ * in its final state afterwards. Nothing is hidden by a rule of its own, so if
+ * the animation never runs the example is simply there.
+ */
+.case-entry {
+  animation: file-entry 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--step) * 560ms + 350ms);
+}
+
+.case-stamp {
+  transform: rotate(-3deg);
+  animation: press-stamp 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: 2750ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-gradient,
-  .animate-float,
-  .animate-pulse-subtle {
+  .case-entry,
+  .case-stamp {
     animation: none;
   }
 }

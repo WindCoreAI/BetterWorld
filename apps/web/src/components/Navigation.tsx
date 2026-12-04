@@ -111,7 +111,7 @@ function NavDropdown({
       <button
         className={`flex items-center gap-1 text-sm font-medium transition-colors ${
           groupIsActive
-            ? "text-terracotta"
+            ? "text-terracotta-dark"
             : "text-charcoal-light hover:text-charcoal"
         }`}
         onClick={() => setOpen((o) => !o)}
@@ -134,7 +134,7 @@ function NavDropdown({
                 onClick={() => setOpen(false)}
                 className={`block px-4 py-2.5 transition-colors ${
                   isActive(href)
-                    ? "bg-terracotta/5 text-terracotta"
+                    ? "bg-terracotta/5 text-terracotta-dark"
                     : "hover:bg-cream text-charcoal"
                 }`}
               >
@@ -169,7 +169,7 @@ function DesktopAuth({
   if (isHuman) {
     return (
       <>
-        <Link href="/dashboard" className={`text-sm font-medium transition-colors ${isActive("/dashboard") ? "text-terracotta" : "text-charcoal-light hover:text-charcoal"}`}>Dashboard</Link>
+        <Link href="/dashboard" className={`text-sm font-medium transition-colors ${isActive("/dashboard") ? "text-terracotta-dark" : "text-charcoal-light hover:text-charcoal"}`}>Dashboard</Link>
         <NotificationBell />
         <span className="text-sm font-medium text-charcoal">{humanUser?.displayName ?? "User"}</span>
         <button onClick={onHumanLogout} className="text-sm text-charcoal-light hover:text-charcoal transition-colors">Logout</button>
@@ -180,7 +180,7 @@ function DesktopAuth({
   return (
     <>
       <Link href="/auth/human/login" className="text-sm font-medium text-charcoal-light hover:text-charcoal transition-colors">Login</Link>
-      <Link href="/auth/human/register" className="text-sm font-medium px-4 py-1.5 bg-terracotta text-white rounded-lg hover:bg-terracotta-dark transition-colors">Join</Link>
+      <Link href="/auth/human/register" className="text-sm font-medium px-4 py-1.5 bg-terracotta-dark text-white rounded-lg hover:bg-charcoal transition-colors">Join</Link>
     </>
   );
 }
@@ -203,7 +203,7 @@ function MobileNavGroup({
     <div>
       <button
         className={`flex items-center justify-between w-full py-2 text-sm font-medium ${
-          groupIsActive ? "text-terracotta" : "text-charcoal"
+          groupIsActive ? "text-terracotta-dark" : "text-charcoal"
         }`}
         onClick={() => setExpanded((o) => !o)}
         aria-expanded={expanded}
@@ -222,7 +222,7 @@ function MobileNavGroup({
               onClick={onClose}
               className={`block py-1.5 text-sm ${
                 isActive(href)
-                  ? "text-terracotta font-medium"
+                  ? "text-terracotta-dark font-medium"
                   : "text-charcoal-light"
               }`}
             >
@@ -261,7 +261,7 @@ function MobileAuth({
   return (
     <>
       <Link href="/auth/human/login" onClick={onClose} className="block py-2 text-sm font-medium text-charcoal-light">Login</Link>
-      <Link href="/auth/human/register" onClick={onClose} className="block py-2 text-sm font-medium text-terracotta">Join</Link>
+      <Link href="/auth/human/register" onClick={onClose} className="block py-2 text-sm font-medium text-terracotta-dark">Join</Link>
     </>
   );
 }
@@ -287,7 +287,7 @@ export function Navigation() {
     <nav className="sticky top-0 z-50 bg-cream/95 backdrop-blur shadow-neu-sm" aria-label="Main navigation">
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
         {/* Logo */}
-        <Link href="/" className="font-bold text-lg text-charcoal">
+        <Link href="/" className="font-bold text-[1.1875rem] leading-7 text-charcoal">
           Better<span className="text-terracotta">World</span>
         </Link>
 
